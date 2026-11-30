@@ -30,6 +30,7 @@ import os
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -668,12 +669,13 @@ def export_langfuse(limit: int, tag: str | None = None) -> list[dict[str, Any]]:
     allowed_trace_ids: set[str] | None = None
     trace_meta: dict[str, dict[str, Any]] = {}
     if tag:
+        encoded_tag = urllib.parse.quote(tag, safe="")
         allowed_trace_ids = set()
         page = 1
         while True:
             url = (
                 f"{base}/api/public/traces?limit=100&page={page}"
-                f"&fromTimestamp={start_iso}&toTimestamp={end_iso}&tags={tag}"
+                f"&fromTimestamp={start_iso}&toTimestamp={end_iso}&tags={encoded_tag}"
             )
             payload = get(url)
             batch = payload.get("data") or []
