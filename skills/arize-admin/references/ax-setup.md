@@ -21,7 +21,7 @@ If `ax` is installed (not `command not found`), always run `ax --version` before
 
 ## Version too old (below 0.39.0)
 
-Upgrade: `ax upgrade` (auto-detects pip/pipx/uv), or explicitly `uv tool install --force --reinstall arize-ax-cli`, `pipx upgrade arize-ax-cli`, or `pip install --upgrade arize-ax-cli`
+Upgrade: `ax upgrade`; to pick the installer explicitly, pass `--pip`, `--pipx`, or `--uv`. Alternatively, upgrade directly with `uv tool install --force --reinstall arize-ax-cli`, `pipx upgrade arize-ax-cli`, or `pip install --upgrade arize-ax-cli`
 
 ## SSL/certificate error
 

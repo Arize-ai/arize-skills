@@ -11,7 +11,7 @@ compatibility: Requires ax CLI, Arize OTLP credentials (ARIZE_API_KEY + ARIZE_SP
 
 Move Langfuse data into Arize AX. **Historical traces are in scope** — export observations and ingest into AX via OTLP with explicit attribute mapping.
 
-> **`SPACE`** — Prefer user-provided space name/ID; do not paginate `ax spaces list` first just to look it up.
+> **`SPACE`** — `ax` commands take `--space` with a space **name** or ID; pass the user-provided name directly. The bundled importer reads `ARIZE_SPACE_ID`, which must be the space ID — resolve a known name with `ax spaces get NAME -o json`. `ax spaces list` is for human browsing.
 
 ## When to use
 
@@ -80,7 +80,7 @@ Target AX space + destination project name. Confirm Langfuse host/region.
 
 ### Step 1 — Preflight
 
-- `ax projects list --space SPACE` (or create destination project)
+- `ax projects get DEST_PROJECT --space SPACE` to confirm the destination project; create it with `ax projects create` when the lookup fails (`ax projects list` is for human browsing)
 - Smoke-test Langfuse auth (see [Langfuse export recipes](references/langfuse-export.md))
 
 ### Step 2 — Import historical traces

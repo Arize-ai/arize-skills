@@ -1,6 +1,6 @@
 ---
 name: arize-ai-provider-integration
-description: Creates, reads, updates, and deletes Arize AI integrations that store LLM provider credentials used by evaluators and other Arize features. Supports the LLM providers in the `--provider` enum (e.g. OpenAI, Anthropic, Azure OpenAI, AWS Bedrock, Vertex AI, Gemini, NVIDIA NIM, Fireworks AI, Together AI, DeepSeek). Use when the user mentions AI integration, LLM provider credentials, create integration, list integrations, update credentials, delete integration, or connecting an LLM provider to Arize.
+description: Creates, reads, updates, and deletes Arize AI integrations that store LLM provider credentials used by evaluators and other Arize features. Supports the LLM providers in the `--provider` enum (e.g. OpenAI, Anthropic, Azure OpenAI, AWS Bedrock, Vertex AI, Gemini, NVIDIA NIM, Fireworks AI, Together AI, DeepSeek, TypeSafe AI, Perplexity, Cloudflare). Use when the user mentions AI integration, LLM provider credentials, create integration, list integrations, update credentials, delete integration, or connecting an LLM provider to Arize.
 metadata:
   author: arize
   version: "1.0"
@@ -108,7 +108,7 @@ ax ai-integrations create \
   --enable-default-models
 ```
 
-Every integration except LiteLLM, Fireworks AI, Together AI and DeepSeek needs a model source: pass `--enable-default-models` (Arize's default model list for the provider) and/or one or more `--model-name` flags. Without either, the server rejects the create with `400: An integration must have at least one model available`.
+Every provider whose table row lists "model source" needs one: pass `--enable-default-models` (Arize's default model list for the provider) and/or one or more `--model-name` flags. Without either, the server rejects the create with `400: An integration must have at least one model available`.
 
 For a provider's full example and notes (Bedrock/Vertex metadata, base URLs, flags to avoid), open only that provider's file from the **Details** column below.
 
@@ -130,6 +130,8 @@ The table covers providers with provider-specific flags or notes. Run `ax ai-int
 | `FIREWORKS` | `--api-key <key>` only — no `--base-url` or `--headers` | `$FIREWORKS_API_KEY` | [provider-fireworks.md](references/provider-fireworks.md) |
 | `TOGETHER_AI` | `--api-key <key>` only — no `--base-url` or `--headers` | `$TOGETHER_API_KEY` | [provider-together-ai.md](references/provider-together-ai.md) |
 | `DEEP_SEEK` | `--api-key <key>` only — no `--base-url` or `--headers` | `$DEEPSEEK_API_KEY` | [provider-deepseek.md](references/provider-deepseek.md) |
+| `TYPE_SAFE_AI`, `PERPLEXITY` | `--api-key <key>` | `$TYPESAFE_API_KEY`, `$PERPLEXITY_API_KEY` | — |
+| `CLOUDFLARE` | `--api-key <key>`, `--provider-metadata '{"account_id": "<32-char id>"}'` | `$CLOUDFLARE_API_KEY` | — |
 
 Run `ax ai-integrations create --help` for optional flags. Pair `--headers` with `--auth-type PROXY_WITH_HEADERS` when the provider sits behind a proxy.
 
@@ -167,7 +169,7 @@ ax ai-integrations update NAME_OR_ID \
 
 Add `--space SPACE` when using a name instead of ID. Any flag accepted by `create` can be passed to `update`.
 
-**`--scopings` flag:** Controls which spaces can use this integration. Accepts a JSON array of scoping rules. Replaces all existing scopings on update. Use `ax spaces list -o json` to find space global IDs.
+**`--scopings` flag:** Controls which spaces can use this integration. Accepts a JSON array of scoping rules. Replaces all existing scopings on update. Get a space's global ID with `ax spaces get NAME -o json`; `ax spaces list` is for human browsing.
 
 ---
 
@@ -189,7 +191,7 @@ Omit `--force` to get a confirmation prompt instead of deleting immediately.
 `ax integrations` manages LLM and agent integrations in one group (`list`, `get`, `delete`, `create llm|agent`, `update llm|agent`). Run `ax integrations <sub> --help` for flags.
 
 - **Choosing a create command:** use `ax ai-integrations create` (the examples above) for `AZURE_OPEN_AI` or when `--auth-type` is needed; `ax integrations create llm` accepts neither. Use `ax integrations create llm` when scopings must be set at create time (`--scopings`).
-- **`create llm` provider flags differ** from `ax ai-integrations create`: Bedrock and Vertex AI take dedicated flags instead of `--provider-metadata`. Run `ax integrations create llm --help` for the per-provider list.
+- **`create llm` provider flags differ** from `ax ai-integrations create`: Bedrock takes one `--auth` JSON object; Vertex AI and Cloudflare take dedicated flags. Run `ax integrations create llm --help` for the per-provider list.
 - **Agent endpoints:** use `ax integrations create agent` to register an agent endpoint; run its `--help` for flags.
 - **Provider is immutable** in `ax integrations update llm`; delete and recreate to change it.
 - **`--type`:** `list` returns every type merged; filter with `--type LLM`, `--type AGENT`, or `--type EVALUATOR`. `get` and `delete` by name need `--type` because names are unique only per type; IDs work without it.
@@ -207,7 +209,7 @@ Omit `--force` to get a confirmation prompt instead of deleting immediately.
 | `has_api_key: false` after create | Credentials were not saved — re-run `update` with the correct `--api-key` or `--provider-metadata` |
 | Evaluator runs fail with LLM errors | Check integration credentials with `ax ai-integrations get INT_ID`; rotate the API key if needed |
 | `Invalid value for '--provider'` with `FIREWORKS`, `TOGETHER_AI` or `DEEP_SEEK` | The installed ax CLI predates these providers — upgrade the ax CLI (see [references/ax-setup.md](references/ax-setup.md)) |
-| `An integration must have at least one model available` | Add `--enable-default-models` or at least one `--model-name` (required for every provider except LiteLLM, Fireworks AI, Together AI and DeepSeek) |
+| `An integration must have at least one model available` | Add `--enable-default-models` or at least one `--model-name` (required where the provider's table row lists "model source") |
 | Integration has the wrong `provider` | `ax ai-integrations update NAME_OR_ID --provider NEW_PROVIDER` changes it, but other fields are kept as-is — pass the new provider's required flags (API key, base URL, model source) in the same call. When the two providers need very different settings, deleting and recreating is cleaner |
 
 ---

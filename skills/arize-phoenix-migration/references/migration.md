@@ -23,7 +23,12 @@ python -m venv .venv-phoenix-migration
 
 Add the virtual environment and `migration-local/` to the workspace's ignore rules. On Windows, use the virtual environment's `Scripts/python.exe` path.
 
-All commands print JSON without raw payloads or credentials. Exit codes: `0` for a completed operation, `1` for an error, `2` for missing configuration, and `3` for verification that did not establish success. An import result of `uploaded_unverified` still requires the verify command.
+All commands print JSON without raw payloads or credentials. Exit codes differ by script:
+
+- `migrate.py`: `0` for a completed operation, including an `uploaded_unverified` or `paused` import and an `empty` snapshot; `1` for an error; `2` with status `needs_input` for missing configuration; `3` when `verify` returns `uploaded_unverified`.
+- `migrate_data.py`: `0` for `exported`, `imported_unverified`, or `verified`; `1` for any error, including missing configuration (status `error`); `3` for any other status, such as a `verify` result of `different`.
+
+An import result of `uploaded_unverified` or `imported_unverified` still requires the verify command.
 
 ## Data and verification
 

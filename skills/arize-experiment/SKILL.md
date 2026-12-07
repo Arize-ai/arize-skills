@@ -9,7 +9,7 @@ compatibility: Requires the ax CLI (≥ 0.39.0) and a configured Arize profile.
 
 # Arize Experiment Skill
 
-> **`SPACE`** — `--space` flags accept a space **name** (e.g., `my-workspace`) or a base64 space **ID** (e.g., `U3BhY2U6...`). Find yours with `ax spaces list`.
+> **`SPACE`** — every `ax experiments` and `ax datasets` command here takes `--space` as a space **name** (e.g., `my-workspace`) or a base64 space **ID** (e.g., `U3BhY2U6...`). Other groups differ (`ax spans export --help` documents `--space` as a space ID); check each command's `--help`. Resolve a known name with `ax spaces get NAME -o json`; `ax spaces list` is for human browsing.
 
 ## Concepts
 
@@ -34,13 +34,11 @@ If an `ax` command fails, troubleshoot based on the error:
 
 ## List Experiments: `ax experiments list`
 
-Browse experiments, optionally filtered by dataset. Output goes to stdout.
+When the experiment name or ID is known, use `ax experiments get` or `export` directly. `list` is for human browsing when the name is unknown; add `-o json` for scripted use.
 
 ```bash
-ax experiments list
-ax experiments list --dataset DATASET_NAME --space SPACE --limit 20   # DATASET_NAME: name or ID (name preferred)
-ax experiments list --cursor CURSOR_TOKEN
-ax experiments list -o json
+ax experiments list --dataset DATASET_NAME --space SPACE --limit 20 -o json   # DATASET_NAME: name or ID (name preferred)
+ax experiments list --cursor CURSOR_TOKEN -o json
 ```
 
 Flags: `ax experiments list --help`.
@@ -207,7 +205,7 @@ Flags: `ax experiments delete --help`.
 
 ## Annotate Runs: `ax experiments annotate-runs`
 
-**This is the required step to attach evaluation scores/labels to an experiment and make them show up in the UI.** Evaluations cannot be attached through `create`; see the warning under Create Experiment. You write them here, after the experiment exists. Upsert semantics — resubmitting the same annotation `name` for the same run overwrites the previous value. Up to 1000 runs per request; unmatched record IDs are silently ignored.
+**This is the required step to attach evaluation scores/labels so they show up in the UI** (see the warning under Create Experiment). Upsert semantics — resubmitting the same annotation `name` for the same run overwrites the previous value. Up to 1000 runs per request; unmatched record IDs are silently ignored.
 
 Each `name` must be an existing annotation config in the space (create it first; see the **arize-annotation** skill), and the value must fit its type: categorical → `label` (one of the config's values, no `score`), continuous → `score`, freeform → `text`.
 
@@ -241,13 +239,13 @@ A JSON array; each item annotates one run:
 | `values[].label` | string | no | Categorical configs; must be one of the config's values |
 | `values[].text` | string | no | Freeform configs |
 
-> `record_id` keys on the **run** id, which only exists after `create`. So the order is always: `create` → `export` (to read each run's `id`) → build annotations → `annotate-runs`.
+> Order: `create` → `export` (to read each run's `id`) → build annotations → `annotate-runs`.
 
 Flags: `ax experiments annotate-runs --help`.
 
 ## Experiment Run Schema
 
-Each run corresponds to one dataset example. **On `create`, only `example_id` and `output` are consumed**; anything else (such as `metadata`) is stored as a passthrough field. For what `export` returns, see [Export Experiment](#export-experiment-ax-experiments-export).
+Each run corresponds to one dataset example; see [Required columns](#required-columns-in-the-runs-file) for what `create` consumes. For what `export` returns, see [Export Experiment](#export-experiment-ax-experiments-export).
 
 ```json
 {
@@ -261,16 +259,15 @@ Each run corresponds to one dataset example. **On `create`, only `example_id` an
 
 ### Run an experiment against a dataset
 
-1. Find or create a dataset:
+1. Confirm the dataset. When the name is known, use `ax datasets get DATASET_NAME --space SPACE -o json`; use `ax datasets list --space SPACE -o json` only to discover a name (`list` is for human browsing).
    ```bash
-   ax datasets list --space SPACE
    ax datasets export DATASET_NAME --space SPACE --stdout | jq 'length'
    ```
 2. Export the dataset examples:
    ```bash
    ax datasets export DATASET_NAME --space SPACE
    ```
-   `ax datasets export` returns one page of examples by default. Add `--all` only when the dataset is larger than one page and the experiment must cover every example.
+   `ax datasets export` returns one page of examples by default. Add `--all` only when the dataset is larger than one page and the experiment must cover every example. To match an existing experiment, pass `--version-id` with its `dataset_version_id` (from `ax experiments get ... -o json`).
 3. Call the real model API for each example and collect outputs. Use `ax datasets export --stdout` to pipe examples directly into an inference script:
 
    ```bash
@@ -285,14 +282,14 @@ Each run corresponds to one dataset example. **On `create`, only `example_id` an
    ```bash
    python3 -c "import json; runs=json.load(open('runs.json')); print(f'{len(runs)} runs'); print(json.dumps(runs[0], indent=2))"
    ```
-   Each run must have `example_id` (the dataset row's top-level `id`) and `output`. `metadata` is optional. **Do not put `evaluations` here** — `create` ignores them; scores are attached in steps 7–9 below.
+   Each run needs `example_id` and `output` ([Required columns](#required-columns-in-the-runs-file)); scores are attached in steps 7–9.
 5. Create the experiment:
    ```bash
    ax experiments create --name "gpt-4o-baseline" --dataset DATASET_NAME --space SPACE --file runs.json
    ```
 6. Verify: `ax experiments get "gpt-4o-baseline" --dataset DATASET_NAME --space SPACE`
 
-   **Attach evaluation scores (required for scores to show in the UI).** Evaluations do **not** come from the create file — you attach them with `annotate-runs`, which keys on each run's `id` (assigned at create time), so you must export first to learn those IDs.
+   **Attach evaluation scores** with [`annotate-runs`](#annotate-runs-ax-experiments-annotate-runs), which keys on each run's `id`:
 
 7. Export the experiment to structured data so you can read each run's `id` alongside its `example_id`. Confirm that the exported run records include both fields.
 8. Build the annotation file with structured JSON handling, keyed by `record_id` (the run `id`). Score/label each run via an LLM-as-judge, a code check, or human review; never fabricate scores. Create the annotation config first (here, categorical `correctness` with values `correct`/`incorrect`). Emit the shape in [Annotation file schema](#annotation-file-schema).
@@ -327,7 +324,7 @@ Each run corresponds to one dataset example. **On `create`, only `example_id` an
 
 ### Download experiment results for analysis
 
-1. `ax experiments list --dataset DATASET_NAME --space SPACE` -- find experiments
+1. `ax experiments get EXPERIMENT_NAME --dataset DATASET_NAME --space SPACE -o json` -- confirm a known experiment (`ax experiments list ... -o json` only to discover names)
 2. `ax experiments export EXPERIMENT_NAME --dataset DATASET_NAME --space SPACE` -- download to file
 3. Parse: `jq '.[] | {example_id, score: .additional_properties["eval.correctness.score"]}' experiment_*/runs.json`
 
@@ -364,9 +361,9 @@ ax experiments export EXPERIMENT_NAME --dataset DATASET_NAME --space SPACE --std
 | `No profile found` | No profile is configured. See [references/ax-profiles.md](references/ax-profiles.md) to create one. |
 | `Experiment not found` | Check with `ax experiments get NAME --dataset DATASET --space SPACE` (omit `--dataset` if standalone) |
 | `Invalid runs file` | Each run must have `example_id` and `output` fields |
-| `example_id mismatch` | `example_id` must be the dataset row's **top-level `id`** from `ax datasets export` — not a value nested in the example's fields or `additional_properties`. Export the dataset and inspect the top-level `id` field. |
-| Runs created but no scores / evals in the UI | Evaluations in the create file are silently ignored. Attach them with `ax experiments annotate-runs` (keyed by run `id`) after creating the experiment — see the workflow steps 7–9. |
-| `annotate-runs` reports success but nothing changes | `record_id` must be the **run `id`** (from `ax experiments export`), not the `example_id`. Unmatched record IDs are silently ignored. |
+| `example_id mismatch` | Use the top-level `id` from `ax datasets export`; see [Required columns](#required-columns-in-the-runs-file). |
+| Runs created but no scores / evals in the UI | Attach them with `annotate-runs` after `create`; see workflow steps 7–9. |
+| `annotate-runs` reports success but nothing changes | `record_id` must be the run `id`, not the `example_id`; see [Annotation file schema](#annotation-file-schema). |
 | `annotate-runs`: `no annotation config with name '...'` | Create the config first (see the **arize-annotation** skill); `name` must match it exactly. |
 | `annotate-runs`: `score must not be set` or `label '...' is not one of` | The value doesn't fit the config type: categorical takes a `label` from its values, continuous a `score`, freeform `text`. |
 | `No runs found` | Export returned empty -- verify experiment has runs via `ax experiments get` |

@@ -35,8 +35,8 @@ A **prompt** in Prompt Hub is a named, versioned template stored in a space — 
 Each prompt includes:
 
 - **Messages** — an ordered chat transcript (system, user, assistant, tool roles) as stored JSON. Typically a system message for behavior and a user message as the template that receives dataset or runtime variables.
-- **Template variables** — **must** be written with **single curly braces** around each name: `{` + identifier + `}` (same shape as `{}` with the variable name inside), e.g. `{question}`, `{context}`. Filled at runtime by experiments or your app. Always use `--input-variable-format F_STRING` for this style. **Do not ask the user which variable format to use** — default to `F_STRING` unless the template clearly uses Mustache `{{...}}` (use `MUSTACHE`) or you need `NONE` for literal braces with no substitution.
-- **Provider and model** — the vendor and model this version targets. `--provider` is required by the CLI on every `create` and `create-version`. `--model` must always appear in commands this skill proposes — pick an explicit model string, propose a sensible default if unknown, and confirm before running.
+- **Template variables** — **must** be written with **single curly braces** around each name, e.g. `{question}`, `{context}`. Filled at runtime by experiments or the app. Pass `--input-variable-format F_STRING` for this style without asking the user; use `MUSTACHE` only when the template uses `{{...}}`, and `NONE` for literal braces with no substitution.
+- **Provider and model** — the vendor and model this version targets. `--provider` is required by the CLI on every `create` and `create-version`. `--model` must always appear in commands this skill proposes — pick an explicit model string, propose a sensible default if unknown, and confirm before running. When the provider is `AZURE_OPEN_AI` or `AWS_BEDROCK`, also pass `--provider-params` with provider-specific settings such as the Azure deployment name or Bedrock region.
 - **Invocation parameters** — optional model settings like temperature and max tokens (Params in the UI). On `create` / `create-version`, pass `--invocation-params` (JSON file or inline JSON); see `ax prompts create --help`.
 - **Version history** — every material change creates a new immutable version. Labels like `production` and `staging` are mutable pointers to specific versions so your app code never needs to change when you promote a new version.
 - **Version description** — the optional text on Save New Version in the Hub UI is the same concept as `--commit-message` in the CLI.
@@ -60,13 +60,7 @@ If a command fails:
 
 ### When you must ask the user first
 
-Prefer resolving gaps with `ax` instead of pausing: when the prompt name is known, run `ax prompts get NAME_OR_ID --space SPACE` directly; `ax prompts list` is for human browsing. If something is still ambiguous or unsafe without confirmation, use this framing:
-
-1. **I found the arize-prompts skill in this repo**
-2. **A few clarifying questions before I invoke it:**
-3. Ask minimal numbered questions — only what blocks the next `ax prompts` command.
-
-**Do not ask about `--input-variable-format`** — always default to `F_STRING` for `{variable}` templates.
+Prefer resolving gaps with `ax` instead of pausing: when the prompt name is known, run `ax prompts get NAME_OR_ID --space SPACE` directly; `ax prompts list` is for human browsing. If something is still ambiguous or unsafe without confirmation, ask minimal numbered questions — only what blocks the next `ax prompts` command.
 
 ---
 
@@ -75,7 +69,7 @@ Prefer resolving gaps with `ax` instead of pausing: when the prompt name is know
 Hub prompts are templates: the stored strings matter. When the user asks to create or save a prompt but has not provided the exact system/user strings, your first move is elicitation — not a finished generic prompt. That is **Workflow A** (build before `ax prompts create`).
 
 1. Ask for the **prompt template** — the actual wording they want in each role: "Paste or type the prompt template (the exact system and user text you want saved)."
-2. In the same turn, state the variable convention: **You must reference each variable in single curly braces** — `{` + name + `}` (e.g. `{question}`, `{context}`), not bare names and not `{{name}}` unless they explicitly need Mustache.
+2. In the same turn, state the variable convention: each variable goes in single curly braces, e.g. `{question}` (see Concepts).
 3. Assemble the JSON messages array from their template lines per role.
 
 **Anti-patterns — avoid these:**
@@ -102,11 +96,7 @@ Format-only example (not a default to paste — see Eliciting the prompt templat
 ]
 ```
 
-**Provider** (`--provider`): Required on `create` and `create-version`; values from `ax prompts create --help` (a narrower set than `ax ai-integrations`).
-
-**Model** (`--model`): Always pass an explicit model. If unknown, propose a provider-appropriate default and confirm before running.
-
-**Variable format:** Placeholders **must** use **single** braces `{name}`. Always pass `--input-variable-format F_STRING` for that shape. Only use `MUSTACHE` for `{{name}}` or `NONE` for no interpolation — do not ask the user unless they stated a non-default requirement.
+`--provider` values come from `ax prompts create --help` (a narrower set than `ax ai-integrations`). Provider, model, and variable-format rules are in Concepts above.
 
 ---
 
@@ -223,16 +213,7 @@ ax prompts create \
   --commit-message "Initial version"
 ```
 
-**New version on existing prompt** (include `--space` when `PROMPT_NAME_OR_ID` is a **name**, not only an ID):
-```bash
-ax prompts create-version PROMPT_NAME_OR_ID \
-  --space SPACE \
-  --provider OPEN_AI \
-  --model gpt-4o \
-  --input-variable-format F_STRING \
-  --messages '[{"role":"SYSTEM","content":"Updated system text."},{"role":"USER","content":"{question}"}]' \
-  --commit-message "Describe what changed"
-```
+**New version on existing prompt:** run the `create-version` command from Workflow A Step 4. `--messages` accepts the same inline JSON as above in place of a file path.
 
 Note the returned prompt ID (`pr_...`) and version ID (`prv_...`) for future commands.
 
@@ -244,7 +225,7 @@ Use labels to point your app at a specific version without changing code. When y
 
 ```bash
 # See what version is currently on production
-ax prompts get-version-by-label PROMPT_NAME_OR_ID --label production --space SPACE
+ax prompts get PROMPT_NAME_OR_ID --label production --space SPACE
 
 # List versions to find the one you want to promote
 ax prompts list-versions PROMPT_NAME_OR_ID --space SPACE
@@ -259,10 +240,7 @@ ax prompts set-version-labels prv_xyz789 --label production --label staging
 ax prompts remove-version-label prv_xyz789 --label staging
 ```
 
-In your app, always fetch by label — never hardcode a version ID:
-```bash
-ax prompts get PROMPT_NAME_OR_ID --label production --space SPACE
-```
+App code fetches by label (the same `get --label` call) rather than a hardcoded version ID.
 
 **Workflow:** ship new version → smoke-test in Playground or experiment → `set-version-labels` to move `production` when ready.
 
@@ -312,17 +290,7 @@ ax prompts update NAME_OR_ID --description "Updated description" --space SPACE
 
 ### Step 4b: Change messages, model, or provider
 
-Use a **new version** (immutable history). Propose `--commit-message` (version description) and confirm **`--provider`** + **`--model`** + `--messages` before running.
-
-```bash
-ax prompts create-version PROMPT_NAME_OR_ID \
-  --space SPACE \
-  --provider OPEN_AI \
-  --model gpt-4o \
-  --input-variable-format F_STRING \
-  --messages ./updated_messages.json \
-  --commit-message "What changed and why"
-```
+Use a **new version** (immutable history). Propose `--commit-message` (version description) and confirm **`--provider`** + **`--model`** + `--messages`, then run the `create-version` command from **Workflow A** Step 4.
 
 ### Step 4c: Delete prompt (all versions)
 
@@ -380,8 +348,8 @@ Run `ax prompts --help` for the command list and `ax prompts <sub> --help` for f
 | `Unknown command prompts` | Upgrade `ax` — see [references/ax-setup.md](references/ax-setup.md) |
 | `401 Unauthorized` | Check API key at https://app.arize.com/admin > API Keys |
 | Name not found | Pass `--space` when using a name instead of an ID |
-| Variables not interpolating | Confirm each placeholder is `{name}` (single `{` / `}` around the identifier) and `--input-variable-format F_STRING` |
-| Label pointing to wrong version | `get-version-by-label` to check, then `set-version-labels` on the correct `prv_...` ID |
-| Hub shows no default model | You omitted `--model` — always pass it explicitly |
+| Variables not interpolating | Check placeholder braces against `--input-variable-format` (Concepts) |
+| Label pointing to wrong version | `get --label` to check, then `set-version-labels` on the correct `prv_...` ID |
+| Hub shows no default model | `--model` was omitted — pass it on the next `create-version` |
 | CLI rejects missing `--provider` | Required on `create` and `create-version` — pass a value listed by `ax prompts create --help` |
 | Need to change system text | Use `create-version` with updated `--messages` — `update` only changes metadata |

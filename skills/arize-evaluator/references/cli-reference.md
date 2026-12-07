@@ -59,6 +59,8 @@ ax evaluators create-evaluator-version template NAME_OR_ID \
 
 Run `ax evaluators create-evaluator template --help` for the full flag list. `--classification-choices` is optional: omit it only for freeform (non-classification) output.
 
+`ax evaluators list-templates` lists the built-in LLM-as-judge templates. Run it before writing a prompt from scratch for a common metric (hallucination, relevance, correctness) and adapt the closest template's text into `--template`.
+
 #### Code evaluators (deterministic, no LLM)
 
 Code evaluators run without an AI integration — they use deterministic logic (regex, JSON checks, keyword matching, or custom Python). Use them for fast, low-cost checks that don't need language understanding.
@@ -264,17 +266,33 @@ ax evaluators create-evaluator-version code NAME_OR_ID \
 
 Run `ax evaluators create-evaluator code --help` for the full flag list.
 
+#### Decision Judge evaluators
+
+Use `ax evaluators create-evaluator decision-judge` when one span needs several typed judgments (each question is `BOOLEAN`, `CHOICE`, or `SCORE`) instead of one label. Gotchas:
+
+- Spans only, and the feature must be enabled for the account. The task uses `--task-type DECISION_JUDGE_EVALUATION` and requires `--project` (no `--dataset` / `--experiment-ids`).
+- `--ai-integration-id` must be an integration whose provider supports Decision Judge. Find one with `ax integrations list --type LLM --provider <provider>`; some Decision Judge providers appear only when `--provider` is set.
+- `--state-template` takes `{variable}` placeholders filled from span attributes; `--questions` is a JSON array of 1–64 questions. Both accept `@path` to a file; prefer files over inline JSON.
+- `ax evaluators create-evaluator-version decision-judge` replaces the whole configuration, so pass every question the new version should ask, not only the changed ones.
+
+Run `ax evaluators create-evaluator decision-judge --help` for the question schema and flags.
+
+#### Remote evaluators
+
+`ax evaluators create-evaluator remote` and `create-evaluator-version remote` take `--integration-id` for an existing `EVALUATOR` integration (Enterprise accounts). The integration is shared across versions, so changing it affects every version that references it. Run each command's `--help` for flags.
+
 ### Tasks
 
 > `PROJECT_NAME`, `DATASET_NAME`, and `evaluator_id` all accept a name or base64 ID.
 
 ```bash
-# List / Get
+# Get directly by name or ID
+ax tasks get TASK_ID
+# Browse (for humans)
 ax tasks list --space SPACE
 ax tasks list --project PROJECT_NAME --space SPACE
 ax tasks list --dataset DATASET_NAME --space SPACE
 ax tasks list --task-type TEMPLATE_EVALUATION   # accepted types: see `ax tasks list --help`
-ax tasks get TASK_ID
 
 # Create evaluation task (project — continuous)
 ax tasks create-evaluation \
@@ -294,7 +312,7 @@ ax tasks create-evaluation \
   --no-continuous
 
 # Create evaluation task (experiment / dataset)
-# --experiment-ids takes base64 IDs from `ax experiments list --space SPACE -o json`
+# --experiment-ids takes base64 IDs: `ax experiments get EXP_NAME --dataset DATASET_NAME --space SPACE -o json`
 ax tasks create-evaluation \
   --name "Experiment Scoring" \
   --task-type TEMPLATE_EVALUATION \
@@ -327,8 +345,7 @@ ax tasks trigger-run TASK_ID \
   --data-end-time "2026-03-21T23:59:59" \
   --wait
 
-# Trigger a run (experiment task — use experiment IDs)
-# --experiment-ids takes the base64 ID from `ax experiments list --space SPACE -o json`
+# Trigger a run (experiment task — use experiment IDs from `ax experiments get`)
 ax tasks trigger-run TASK_ID \
   --experiment-ids "EXP_ID_1" \
   --wait
@@ -344,7 +361,7 @@ ax tasks cancel-run RUN_ID --force
 
 **Time format for trigger-run:** `2026-03-21T09:00:00` — no trailing `Z`.
 
-Run `ax tasks trigger-run --help` for the remaining flags (`--max-spans`, `--override-evaluations`, `--timeout`). For `run_experiment` tasks it also lists the experiment-only flags; `--experiment-name` is required for that task type.
+Run `ax tasks trigger-run --help` for the flag list; flags are task-type specific, and a flag invalid for the task's type raises an error. `ax tasks wait-for-run --help` covers waiting on an existing run.
 
 **Run status guide:**
 

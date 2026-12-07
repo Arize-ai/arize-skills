@@ -77,5 +77,5 @@ for new traffic.
 1. Flatten `input` / `expectedOutput` into example fields
 2. Drop Langfuse `id`, timestamps, and empty objects
 3. Ensure every example has at least one property
-4. Cap batches at 1000 for create; use append for the rest
+4. For large datasets, create with a first chunk (about 1000 examples, as a precaution against oversized requests) and add the rest with `ax datasets append`
 5. Keep a `manifest.json` with source dataset name, item count, and AX dataset id after import
