@@ -63,5 +63,5 @@ Chat manifests → AX `messages` with roles `SYSTEM` / `USER` / `ASSISTANT` / `T
 
 1. Flatten `inputs` / `outputs` into example fields
 1. Drop LangSmith example UUIDs and system timestamps from create payloads
-1. Batch ≤1000 for `ax datasets create`; append the rest
+1. For large datasets, create with a first chunk (about 1000 examples, as a precaution against oversized requests) and add the rest with `ax datasets append`
 1. Record a `manifest.json` (source id/name, counts, AX dataset id)

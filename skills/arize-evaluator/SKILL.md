@@ -42,14 +42,16 @@ An **evaluator** is an LLM-as-judge definition. It contains:
 | **AI Integration** | Stored LLM provider credentials (OpenAI, Anthropic, Bedrock, etc.) the evaluator uses to call the judge model. |
 | **Model** | The specific judge model (e.g. `gpt-4o`, `claude-sonnet-4-5`). |
 | **Invocation params** | Optional JSON of model settings like `{"temperature": 0}`. Low temperature is recommended for reproducibility. |
-| **Optimization direction** | Whether higher scores are better (`MAXIMIZE`) or worse (`MINIMIZE`). Sets how the UI renders trends. |
+| **Optimization direction** | `--direction`: higher scores are better (`MAXIMIZE`), worse (`MINIMIZE`), or `NONE`. Sets how the UI renders trends. |
 | **Data granularity** | Whether the evaluator runs at the **span**, **trace**, or **session** level. Most evaluators run at the span level. |
 
 Evaluators are **versioned** — every prompt or model change creates a new immutable version. The most recent version is active.
 
 **Code evaluators** are the deterministic alternative — no AI integration or model, just Python. They run as a class subclassing `CodeEvaluator`, not a bare function, and have their own strict import-path and `evaluate()`-signature contract. Getting either wrong makes a run cancel silently at `0/0/0`. See "Custom Python code evaluators" in [references/cli-reference.md](references/cli-reference.md) before writing one.
 
-**Remote evaluators** call a customer-hosted HTTP endpoint and are created with `ax evaluators create-evaluator remote --integration-id INT_ID`, where `INT_ID` is an existing `EVALUATOR` integration; find one with `ax integrations list --type EVALUATOR`. Run `ax evaluators create-evaluator remote --help` and `ax integrations create --help` to check the current flags and which integration types the CLI can create.
+**Remote evaluators** call a customer-hosted HTTP endpoint and are created with `ax evaluators create-evaluator remote --integration-id INT_ID`, where `INT_ID` is an existing `EVALUATOR` integration; find one with `ax integrations list --type EVALUATOR`.
+
+**Decision Judge evaluators** ask typed questions (boolean, choice, score) about each span and write one result per question. Use one when a span needs several structured judgments; use a template evaluator for one label per span or trace/session granularity. See "Decision Judge" in [references/cli-reference.md](references/cli-reference.md).
 
 ### What is a Task?
 
@@ -67,11 +69,11 @@ A **task** is how you run one or more evaluators against real data. Tasks are at
 
 ## Data Granularity
 
-Set `--data-granularity` when creating the evaluator (`ax evaluators create-evaluator template` / `create-evaluator code`), not on the task — it controls what unit of data that evaluator scores whenever it runs against a **project task** (not dataset/experiment tasks — those evaluate experiment runs directly). It defaults to `span`.
+Set `--data-granularity` when creating the evaluator (`ax evaluators create-evaluator template` / `create-evaluator code`), not on the task — it controls what unit of data that evaluator scores whenever it runs against a **project task** (not dataset/experiment tasks — those evaluate experiment runs directly).
 
 | Level | What it evaluates | Use for | Result column prefix |
 |-------|-------------------|---------|---------------------|
-| `span` (default) | Individual spans | Q&A correctness, hallucination, relevance | `eval.{name}.label` / `.score` / `.explanation` |
+| `span` | Individual spans | Q&A correctness, hallucination, relevance | `eval.{name}.label` / `.score` / `.explanation` |
 | `trace` | All spans in a trace, grouped by `context.trace_id` | Agent trajectory, task correctness — anything that needs the full call chain | `trace_eval.{name}.label` / `.score` / `.explanation` |
 | `session` | All traces in a session, grouped by `attributes.session.id` and ordered by start time | Multi-turn coherence, overall tone, conversation quality | `session_eval.{name}.label` / `.score` / `.explanation` |
 
@@ -97,7 +99,7 @@ A task can contain evaluators at different granularities. At runtime the system 
 
 ## Basic CRUD
 
-Full command reference for **AI integrations**, **evaluators** (template and code), and **tasks** — every flag, with examples — is in [references/cli-reference.md](references/cli-reference.md). The workflows below include the commands you need inline.
+Examples and gotchas for **evaluators** (template, code, Decision Judge, remote) and **tasks** are in [references/cli-reference.md](references/cli-reference.md). For the full flag list, run `ax evaluators <subcommand> --help` or `ax tasks trigger-run --help`.
 
 ---
 
@@ -180,13 +182,7 @@ Before creating the task, ask:
 
 ### Step 6: Determine column mappings from real span data
 
-Do not guess paths. Pull a sample and inspect what fields are actually present:
-
-```bash
-ax spans export PROJECT --space SPACE -l 5 --days 7 --stdout
-```
-
-For each template variable (`{input}`, `{output}`, `{context}`), find the matching JSON path. Common starting points — **always verify on your actual data before using**:
+Do not guess paths. Inspect the fields present in a sample from the Step 2 export command. For each template variable (`{input}`, `{output}`, `{context}`), find the matching JSON path. Common starting points — **always verify on your actual data before using**:
 
 | Template var | LLM span | CHAIN span |
 |---|---|---|
@@ -229,17 +225,7 @@ ax tasks create-evaluation \
   --no-continuous
 ```
 
-**Continuous only (b):**
-```bash
-ax tasks create-evaluation \
-  --name "Hallucination Monitor" \
-  --task-type TEMPLATE_EVALUATION \
-  --project PROJECT --space SPACE \
-  --evaluators '[{"evaluator_id": "EVAL_ID", "column_mappings": {"input": "attributes.input.value", "output": "attributes.output.value"}}]' \
-  --query-filter "attributes.openinference.span.kind = 'LLM'" \
-  --is-continuous \
-  --sampling-rate 0.1
-```
+**Continuous only (b):** Same command with `--is-continuous --sampling-rate 0.1` in place of `--no-continuous`.
 
 **Both (c):** Use `--is-continuous` on create, then also trigger a backfill run in Step 8.
 
@@ -247,13 +233,7 @@ ax tasks create-evaluation \
 
 > **Eval index lag:** The eval index is built asynchronously from the primary trace store and can lag **1–2 hours**. For your first test run, use a time window ending at least 2 hours in the past. If you set `--data-end-time` to "now" on spans ingested in the last hour, the run will complete successfully but score 0 spans.
 
-First find what time range has data:
-```bash
-ax spans export PROJECT --space SPACE -l 100 --days 1 --stdout   # try last 24h first
-ax spans export PROJECT --space SPACE -l 100 --days 7 --stdout   # widen if empty
-```
-
-Use the `start_time` / `end_time` fields from real spans to set the window. For the first validation run, cap `--max-spans` at ~100 to get quick feedback:
+First find what time range has data: run the Step 2 export with `--days 1`, widening to `--days 7` if empty. Use the `start_time` / `end_time` fields from real spans to set the window. For the first validation run, cap `--max-spans` at ~100 to get quick feedback:
 
 ```bash
 ax tasks trigger-run TASK_ID \
@@ -276,14 +256,15 @@ Use this when the user says something like *"create an evaluator for my experime
 
 If yes, use the **arize-experiment** skill to create one, then return here.
 
-### Step 1: Find the dataset and experiment names
+### Step 1: Resolve the dataset and experiment
+
+When the names are known, fetch the experiment directly and note its base64 `id` (needed for `--experiment-ids`):
 
 ```bash
-ax datasets list --space SPACE
-ax experiments list --dataset DATASET_NAME --space SPACE -o json
+ax experiments get EXPERIMENT_NAME --dataset DATASET_NAME --space SPACE -o json
 ```
 
-Note the dataset name and the experiment name(s) to score. These accept names or IDs in subsequent commands — names are preferred.
+`ax datasets get DATASET_NAME --space SPACE` confirms a dataset. When names are unknown, `ax datasets list --space SPACE` and `ax experiments list --dataset DATASET_NAME --space SPACE` are for human browsing.
 
 ### Step 2: Understand what to evaluate
 
@@ -307,11 +288,7 @@ Same as Workflow A, Step 4. Keep variables generic.
 
 ### Step 5: Determine column mappings from real run data
 
-Run data shape differs from span data. Inspect:
-
-```bash
-ax experiments export EXPERIMENT_NAME --dataset DATASET_NAME --space SPACE --stdout | python3 -c "import sys,json; runs=json.load(sys.stdin); print(json.dumps(runs[0], indent=2))"
-```
+Run data shape differs from span data. Inspect the run printed by the Step 2 export command.
 
 Common mapping for experiment runs:
 - `output` → `"output"` (top-level field on each run)
@@ -324,17 +301,7 @@ ax datasets export DATASET_NAME --space SPACE --stdout | python3 -c "import sys,
 
 ### Step 6: Create the task
 
-`--experiment-ids` takes the base64 ID from `ax experiments list --space SPACE -o json`.
-
-```bash
-ax tasks create-evaluation \
-  --name "Experiment Correctness" \
-  --task-type TEMPLATE_EVALUATION \
-  --dataset DATASET_NAME --space SPACE \
-  --experiment-ids "EXP_ID" \
-  --evaluators '[{"evaluator_id": "EVAL_ID", "column_mappings": {"output": "output"}}]' \
-  --no-continuous
-```
+Use the Workflow A, Step 7 backfill command with `--dataset DATASET_NAME --experiment-ids "EXP_ID"` (the `id` from Step 1) in place of `--project` and `--query-filter`, and run-level mappings such as `{"output": "output"}`.
 
 ### Step 7: Trigger and monitor
 

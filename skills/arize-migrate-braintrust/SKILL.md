@@ -85,10 +85,13 @@ Target AX space + destination project name. Confirm Braintrust source project na
 
 ### Step 2 — Import historical traces
 
-Locate this installed skill's root and run its bundled commands by absolute path, so they work from any workspace. Check the chosen interpreter is Python 3.10 or later. Create an isolated environment if needed; see [helper dependencies](scripts/requirements.txt) (Braintrust uses the public REST API, so extra packages are optional).
+Run the bundled script from this installed skill's root (the directory holding this `SKILL.md`), so the relative `scripts/` path resolves. Check the chosen interpreter is Python 3.10 or later. Create an isolated environment if needed; see [helper dependencies](scripts/requirements.txt) (Braintrust uses the public REST API, so extra packages are optional).
+
+Set the OTLP endpoint for the user's Arize region before ingesting; the script falls back to the US endpoint when `ARIZE_OTLP_ENDPOINT` is unset. Read the region from the active profile with `ax profiles show`, or ask the user (US, EU, or Canada) when the profile does not settle it. Copy the matching OTLP HTTP `/v1/traces` endpoint from `arize-instrumentation`'s `references/regions-and-endpoints.md`.
 
 ```bash
 export ARIZE_API_KEY=... ARIZE_SPACE_ID=... BRAINTRUST_API_KEY=...
+export ARIZE_OTLP_ENDPOINT=...   # OTLP HTTP /v1/traces endpoint for the user's region
 python scripts/migrate_vendor_traces.py \
   --vendor braintrust \
   --source-project SOURCE_PROJECT \

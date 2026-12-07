@@ -16,7 +16,7 @@ Usage:
   export ARIZE_API_KEY ARIZE_SPACE_ID
   export LANGSMITH_API_KEY   # or BRAINTRUST_API_KEY / LANGFUSE_*
   python scripts/migrate_vendor_traces.py --vendor langsmith \\
-    --source-project tracing-ui-compare-vercel \\
+    --source-project SOURCE_PROJECT \\
     --arize-project migrated-from-langsmith \\
     --limit 200
 """
@@ -421,7 +421,7 @@ def export_langsmith(project: str, limit: int) -> list[dict[str, Any]]:
                 print(
                     f"warning: LangSmith run {rid} parent_run_id={parent_key} is "
                     "outside the exported window; promoting this span to a root. "
-                    "Raise --limit (or omit it) so the full tree is imported.",
+                    "Raise --limit so the full tree is imported.",
                     file=sys.stderr,
                 )
         else:
@@ -798,14 +798,14 @@ def export_langfuse(limit: int, tag: str | None = None) -> list[dict[str, Any]]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--vendor", required=True, choices=["langsmith", "braintrust", "langfuse"])
-    parser.add_argument("--source-project", default="tracing-ui-compare-vercel")
+    parser.add_argument("--source-project", default="default")
     parser.add_argument("--arize-project", required=True)
     parser.add_argument("--limit", type=int, default=200)
     parser.add_argument(
         "--tag",
         default=None,
         help="Langfuse only: import observations belonging to traces with this tag "
-        "(e.g. simple-langfuse-agent)",
+        "(e.g. production)",
     )
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
