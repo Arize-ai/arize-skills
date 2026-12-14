@@ -55,8 +55,8 @@ If a command fails:
 - `command not found` or version errors → [references/ax-setup.md](references/ax-setup.md)
 - `401` / profile issues → `ax profiles show`, then [references/ax-profiles.md](references/ax-profiles.md); API keys: https://app.arize.com/admin
 - Space unknown → see [Space](references/ax-profiles.md#space)
-- LLM calls from Hub/Playground need provider credentials → **arize-ai-provider-integration** (`ax ai-integrations list --space SPACE`)
-- **Security:** Never read `.env` or search the filesystem for secrets. Exception: the non-secret `ARIZE_SPACE_ID` line (see [Space](references/ax-profiles.md#space)). Use `ax profiles` and `ax ai-integrations` only. Never ask the user to paste secrets into chat. For missing credentials, see [references/ax-profiles.md](references/ax-profiles.md).
+- LLM calls from Hub/Playground need provider credentials → **arize-ai-provider-integration** (`ax integrations list --space SPACE --type LLM`)
+- **Security:** Never read `.env` or search the filesystem for secrets. Exception: the non-secret `ARIZE_SPACE_ID` line (see [Space](references/ax-profiles.md#space)). Use `ax profiles` and `ax integrations` only. Never ask the user to paste secrets into chat. For missing credentials, see [references/ax-profiles.md](references/ax-profiles.md).
 
 ### When you must ask the user first
 
@@ -102,7 +102,7 @@ Format-only example (not a default to paste — see Eliciting the prompt templat
 ]
 ```
 
-**Provider** (`--provider`): Required on `create` and `create-version`; values from `ax prompts create --help` (a narrower set than `ax ai-integrations`).
+**Provider** (`--provider`): Required on `create` and `create-version`; values from `ax prompts create --help` (a narrower set than `ax integrations`).
 
 **Model** (`--model`): Always pass an explicit model. If unknown, propose a provider-appropriate default and confirm before running.
 
