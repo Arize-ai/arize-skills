@@ -1,13 +1,11 @@
 # Anthropic Provider
 
-`ax ai-integrations create` example for the `ANTHROPIC` provider. Referenced from `SKILL.md`. Reference env var names, never raw key values.
+`ax integrations create llm anthropic` example. Referenced from `SKILL.md`. Reference env var names, never raw key values.
 
 ```bash
-ax ai-integrations create \
+ax integrations create llm anthropic \
   --name "My Anthropic Integration" \
-  --provider ANTHROPIC \
-  --api-key $ANTHROPIC_API_KEY \
-  --enable-default-models
+  --api-key $ANTHROPIC_API_KEY
 ```
 
 `--base-url` is optional; omit it to use the public Anthropic API.

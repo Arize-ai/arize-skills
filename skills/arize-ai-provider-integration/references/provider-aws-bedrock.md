@@ -1,15 +1,20 @@
 # AWS Bedrock Provider
 
-`ax ai-integrations create` example for the `AWS_BEDROCK` provider. Referenced from `SKILL.md`. Reference env var names, never raw key values.
+`ax integrations create llm aws-bedrock` example. Referenced from `SKILL.md`. Reference env var names, never raw key values.
 
-AWS Bedrock uses IAM role-based auth. Provide the ARN of the role Arize should assume via `--provider-metadata`. Add `"external_id"` to the metadata if the role's trust policy requires one:
+`--auth` takes a JSON object (or a path to a JSON file) discriminated by `auth_type`:
+
+- `{"auth_type": "DEFAULT", "role_arn": "<arn>"}` — IAM role Arize assumes; add `"external_id"` when the role's trust policy requires one.
+- `{"auth_type": "BEARER_TOKEN", "api_key": "<token>"}` — Bedrock bearer token; pass `--auth` a JSON file path so the token stays out of shell history.
+- `{"auth_type": "PROXY_WITH_HEADERS", "base_url": "<https-proxy>", "headers": {...}}` — requests go through a proxy.
+
+`DEFAULT` and `BEARER_TOKEN` also accept an optional `"base_url"` for a custom Bedrock endpoint.
 
 ```bash
-ax ai-integrations create \
+ax integrations create llm aws-bedrock \
   --name "My Bedrock Integration" \
-  --provider AWS_BEDROCK \
-  --provider-metadata '{"role_arn": "arn:aws:iam::123456789012:role/ArizeBedrockRole"}' \
+  --auth '{"auth_type": "DEFAULT", "role_arn": "arn:aws:iam::123456789012:role/ArizeBedrockRole"}' \
   --enable-default-models
 ```
 
-No `--api-key` is used.
+On `ax integrations update llm aws-bedrock`, `--auth` replaces the stored auth wholesale (the auth mode may change); pass every field the new mode needs.

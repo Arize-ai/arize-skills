@@ -1,11 +1,10 @@
 # NVIDIA NIM Provider
 
-`ax ai-integrations create` example for the `NVIDIA_NIM` provider. Referenced from `SKILL.md`. Reference env var names, never raw key values.
+`ax integrations create llm nvidia-nim` example. Referenced from `SKILL.md`. Reference env var names, never raw key values.
 
 ```bash
-ax ai-integrations create \
+ax integrations create llm nvidia-nim \
   --name "My NVIDIA NIM Integration" \
-  --provider NVIDIA_NIM \
   --api-key $NVIDIA_API_KEY \
   --enable-default-models
 ```
