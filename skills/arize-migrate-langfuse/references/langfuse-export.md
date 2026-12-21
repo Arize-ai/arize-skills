@@ -59,8 +59,8 @@ Map Langfuse `text` / `chat` prompts into AX messages, then `ax prompts create` 
 
 ## Historical observations → Arize AX
 
-Preferred path for AX UI history: from this installed skill's root run
-`python scripts/migrate_vendor_traces.py --vendor langfuse --arize-project DEST`.
+Preferred path for AX UI history, with `SKILL_ROOT` set to this installed skill's absolute root:
+`python "$SKILL_ROOT/scripts/migrate_vendor_traces.py" --vendor langfuse --arize-project DEST`.
 Optional `--tag TAG` limits import to traces with that Langfuse tag.
 The script maps observation I/O → `input.value` / `output.value`, parents, and
 trace `sessionId` / `userId` → `session.id` / `user.id`.

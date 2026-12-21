@@ -4,12 +4,12 @@ description: Creates, manages, and queries Arize datasets and examples. Covers d
 metadata:
   author: arize
   version: "1.0"
-compatibility: Requires the ax CLI (≥ 0.39.0) and a configured Arize profile.
+compatibility: Requires the ax CLI (≥ 0.45.0) and a configured Arize profile.
 ---
 
 # Arize Dataset Skill
 
-> **`SPACE`** — `--space` flags accept a space **name** (e.g., `my-workspace`) or a base64 space **ID** (e.g., `U3BhY2U6...`). Find yours with `ax spaces list`.
+> **`SPACE`** — `--space` flags accept a space **name** (e.g., `my-workspace`) or a base64 space **ID** (e.g., `U3BhY2U6...`). Resolve a known name with `ax spaces get NAME`; `ax spaces list` is for human browsing.
 
 ## Concepts
 
@@ -29,7 +29,7 @@ If an `ax` command fails, troubleshoot based on the error:
 - `401 Unauthorized` / missing API key → run `ax profiles show` to inspect the current profile. If the profile is missing or the API key is wrong, follow [references/ax-profiles.md](references/ax-profiles.md) to create/update it. If the user doesn't have their key, direct them to https://app.arize.com/admin > API Keys
 - Space unknown → see [Space](references/ax-profiles.md#space)
 - Project unclear → ask the user, or run `ax projects list -o json --limit 100` and present as selectable options
-- **Security:** Never read `.env` files or search the filesystem for credentials. Exception: the non-secret `ARIZE_SPACE_ID` line (see [Space](references/ax-profiles.md#space)). Use `ax profiles` for Arize credentials and `ax ai-integrations` for LLM provider keys. Never ask the user to paste secrets into chat. For missing credentials, see [references/ax-profiles.md](references/ax-profiles.md).
+- **Security:** Never read `.env` files or search the filesystem for credentials. Exception: the non-secret `ARIZE_SPACE_ID` line (see [Space](references/ax-profiles.md#space)). Use `ax profiles` for Arize credentials and `ax integrations` for LLM provider keys. Never ask the user to paste secrets into chat. For missing credentials, see [references/ax-profiles.md](references/ax-profiles.md).
 
 ## List Datasets: `ax datasets list`
 
@@ -235,7 +235,7 @@ For all flags, run `ax datasets update --help`.
 
 ## Annotate Examples: `ax datasets annotate-examples`
 
-Write annotations onto dataset examples in bulk from a file. Upsert semantics — existing annotations with the same key are updated, new ones are created. Up to 1000 examples per request. Each record needs a `record_id` (the dataset example ID) and `values`; unmatched record IDs are silently ignored, so confirm IDs against an export first.
+Write annotations onto dataset examples in bulk from a file. Upsert semantics — existing annotations with the same key are updated, new ones are created. Up to 1000 examples per request. Each record needs a `record_id` (the dataset example ID) and `values` (see `ax datasets annotate-examples --help` for the dict shape); unmatched record IDs are silently ignored, so confirm IDs against an export first.
 
 ```bash
 ax datasets annotate-examples NAME_OR_ID --file annotations.json

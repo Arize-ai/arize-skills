@@ -1,11 +1,11 @@
 # Gemini Provider
 
-`ax ai-integrations create` example for the `GEMINI` provider. Referenced from `SKILL.md`. Reference env var names, never raw key values.
+Runnable `ax integrations create llm gemini` example. Referenced from `SKILL.md`. Reference env var names, never raw key values.
 
 ```bash
-ax ai-integrations create \
+ax integrations create llm gemini \
   --name "My Gemini Integration" \
-  --provider GEMINI \
-  --api-key $GEMINI_API_KEY \
-  --enable-default-models
+  --api-key $GEMINI_API_KEY
 ```
+
+This provider calls the Gemini API with an API key. For Gemini models through a GCP project, use `vertex-ai` instead.

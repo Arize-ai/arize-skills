@@ -4,12 +4,12 @@ description: Creates, runs, and analyzes Arize experiments for evaluating and co
 metadata:
   author: arize
   version: "1.0"
-compatibility: Requires the ax CLI (≥ 0.39.0) and a configured Arize profile.
+compatibility: Requires the ax CLI (≥ 0.45.0) and a configured Arize profile.
 ---
 
 # Arize Experiment Skill
 
-> **`SPACE`** — `--space` flags accept a space **name** (e.g., `my-workspace`) or a base64 space **ID** (e.g., `U3BhY2U6...`). Find yours with `ax spaces list`.
+> **`SPACE`** — `--space` flags accept a space **name** (e.g., `my-workspace`) or a base64 space **ID** (e.g., `U3BhY2U6...`). Resolve a known name with `ax spaces get NAME`; `ax spaces list` is for human browsing.
 
 ## Concepts
 
@@ -29,7 +29,7 @@ If an `ax` command fails, troubleshoot based on the error:
 - `401 Unauthorized` / missing API key → run `ax profiles show` to inspect the current profile. If the profile is missing or the API key is wrong, follow [references/ax-profiles.md](references/ax-profiles.md) to create/update it. If the user doesn't have their key, direct them to https://app.arize.com/admin > API Keys
 - Space unknown → see [Space](references/ax-profiles.md#space)
 - Project unclear → ask the user, or run `ax projects list -o json --limit 100` and present as selectable options
-- **Security:** Never read `.env` files or search the filesystem for credentials. Exception: the non-secret `ARIZE_SPACE_ID` line (see [Space](references/ax-profiles.md#space)). Use `ax profiles` for Arize credentials and `ax ai-integrations` for LLM provider keys. Never ask the user to paste secrets into chat. For missing credentials, see [references/ax-profiles.md](references/ax-profiles.md).
+- **Security:** Never read `.env` files or search the filesystem for credentials. Exception: the non-secret `ARIZE_SPACE_ID` line (see [Space](references/ax-profiles.md#space)). Use `ax profiles` for Arize credentials and `ax integrations` for LLM provider keys. Never ask the user to paste secrets into chat. For missing credentials, see [references/ax-profiles.md](references/ax-profiles.md).
 - **CRITICAL — Never fabricate outputs:** When running an experiment, you MUST call the real model API specified by the user for every dataset example. Never fabricate, simulate, or hardcode model outputs, latencies, or evaluation scores. If you cannot call the API (missing SDK, missing credentials, network error), stop and tell the user what is needed before proceeding.
 
 ## List Experiments: `ax experiments list`
@@ -167,18 +167,7 @@ ax experiments run -n "my-experiment" --dataset DATASET_NAME --space SPACE --tas
 ax experiments run -n "my-experiment" --dataset DATASET_NAME --space SPACE --task task.py --concurrency 5 --dry-run
 ```
 
-`task.py` must define a top-level `task(dataset_row)` function returning a JSON-serializable value:
-
-```python
-from anthropic import Anthropic
-
-def task(dataset_row):
-    resp = Anthropic().messages.create(
-        model="claude-sonnet-4-6", max_tokens=256,
-        messages=[{"role": "user", "content": dataset_row["question"]}]
-    )
-    return resp.content[0].text
-```
+`task.py` must define a top-level `task(dataset_row)` function returning a JSON-serializable value. Build its body from one provider call in [references/inference-template.py](references/inference-template.py): read the input field from `dataset_row` and return the output text.
 
 `--dry-run` tests against the first 10 examples without uploading, to validate the task before a full run. Flags: `ax experiments run --help`.
 

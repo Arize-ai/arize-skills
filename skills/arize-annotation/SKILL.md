@@ -4,7 +4,7 @@ description: Creates and manages annotation configs (categorical, continuous, fr
 metadata:
   author: arize
   version: "1.0"
-compatibility: Requires the ax CLI (≥ 0.39.0) and a configured Arize profile.
+compatibility: Requires the ax CLI (≥ 0.45.0) and a configured Arize profile.
 ---
 
 # Arize Annotation Skill
@@ -25,7 +25,7 @@ If an `ax` command fails, troubleshoot based on the error:
 - `command not found` or version error → see [references/ax-setup.md](references/ax-setup.md)
 - `401 Unauthorized` / missing API key → run `ax profiles show` to inspect the current profile. If the profile is missing or the API key is wrong, follow [references/ax-profiles.md](references/ax-profiles.md) to create/update it. If the user doesn't have their key, direct them to https://app.arize.com/admin > API Keys
 - Space unknown → see [Space](references/ax-profiles.md#space)
-- **Security:** Never read `.env` files or search the filesystem for credentials. Exception: the non-secret `ARIZE_SPACE_ID` line (see [Space](references/ax-profiles.md#space)). Use `ax profiles` for Arize credentials and `ax ai-integrations` for LLM provider keys. Never ask the user to paste secrets into chat. For missing credentials, see [references/ax-profiles.md](references/ax-profiles.md).
+- **Security:** Never read `.env` files or search the filesystem for credentials. Exception: the non-secret `ARIZE_SPACE_ID` line (see [Space](references/ax-profiles.md#space)). Use `ax profiles` for Arize credentials and `ax integrations` for LLM provider keys. Never ask the user to paste secrets into chat. For missing credentials, see [references/ax-profiles.md](references/ax-profiles.md).
 
 ---
 
@@ -59,11 +59,11 @@ Always ensure the relevant **annotation config** exists in the space before expe
 ### List
 
 ```bash
-ax annotation-configs list --space SPACE
 ax annotation-configs list --space SPACE -o json
-ax annotation-configs list --space SPACE --limit 20
 ax annotation-configs list --space SPACE --name "Correctness"   # substring filter
 ```
+
+When the config name is known, call `ax annotation-configs get NAME_OR_ID --space SPACE` directly; `list` is for human browsing.
 
 ### Create — Categorical
 
@@ -118,27 +118,13 @@ ax annotation-configs get NAME_OR_ID --space SPACE   # required when using name 
 
 ### Update
 
-Each config type has its own update command. Only changed fields are updated.
-
-**Freeform:**
-
-```bash
-ax annotation-configs update freeform NAME_OR_ID --space SPACE --new-name "Updated Name"
-```
-
-**Continuous:**
-
-```bash
-ax annotation-configs update continuous NAME_OR_ID --space SPACE --min-score 1 --max-score 5 --optimization-direction MINIMIZE
-```
-
-**Categorical:**
+Each config type has its own subcommand (`ax annotation-configs update freeform|continuous|categorical NAME_OR_ID --space SPACE ...`); only fields passed are updated. Flags: `ax annotation-configs update <type> --help`.
 
 ```bash
 ax annotation-configs update categorical NAME_OR_ID --space SPACE --value correct --value incorrect --optimization-direction MAXIMIZE
 ```
 
-`--space` is required when using a name instead of ID. Each `--value` supplies the
+Each `--value` supplies the
 complete categorical label list: it replaces existing labels rather than appending to
 them. Repeat `--value` for every label that should remain, or omitted labels are removed.
 

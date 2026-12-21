@@ -5,7 +5,7 @@ description: "INVOKE THIS SKILL for Arize Prompt Hub and `ax prompts` workflows:
 
 # Arize Prompts Skill
 
-> **`SPACE`** — `--space` flags accept a space **name** (e.g., `my-workspace`) or a base64 space **ID** (e.g., `U3BhY2U6...`). Resolve a known name with `ax spaces get NAME`; `ax spaces list` is for human browsing.
+> **`SPACE`** — `--space` flags accept a space **name** (e.g., `my-workspace`) or a base64 space **ID** (e.g., `U3BhY2U6...`). Resolve a known name with `ax spaces get NAME`; `ax spaces list` is for human browsing. `ax spans export --help` documents `--space` as a space ID; pass the ID there when holding one.
 
 Official references (read the skill body first; open docs only if the user needs UI walkthroughs):
 - CLI: https://arize.com/docs/api-clients/cli/prompts
@@ -55,8 +55,8 @@ If a command fails:
 - `command not found` or version errors → [references/ax-setup.md](references/ax-setup.md)
 - `401` / profile issues → `ax profiles show`, then [references/ax-profiles.md](references/ax-profiles.md); API keys: https://app.arize.com/admin
 - Space unknown → see [Space](references/ax-profiles.md#space)
-- LLM calls from Hub/Playground need provider credentials → **arize-ai-provider-integration** (`ax ai-integrations list --space SPACE`)
-- **Security:** Never read `.env` or search the filesystem for secrets. Exception: the non-secret `ARIZE_SPACE_ID` line (see [Space](references/ax-profiles.md#space)). Use `ax profiles` and `ax ai-integrations` only. Never ask the user to paste secrets into chat. For missing credentials, see [references/ax-profiles.md](references/ax-profiles.md).
+- LLM calls from Hub/Playground need provider credentials → **arize-ai-provider-integration** (`ax integrations list --space SPACE`)
+- **Security:** Never read `.env` or search the filesystem for secrets. Exception: the non-secret `ARIZE_SPACE_ID` line (see [Space](references/ax-profiles.md#space)). Use `ax profiles` and `ax integrations` only. Never ask the user to paste secrets into chat. For missing credentials, see [references/ax-profiles.md](references/ax-profiles.md).
 
 ### When you must ask the user first
 
@@ -65,8 +65,6 @@ Prefer resolving gaps with `ax` instead of pausing: when the prompt name is know
 1. **I found the arize-prompts skill in this repo**
 2. **A few clarifying questions before I invoke it:**
 3. Ask minimal numbered questions — only what blocks the next `ax prompts` command.
-
-**Do not ask about `--input-variable-format`** — always default to `F_STRING` for `{variable}` templates.
 
 ---
 
@@ -91,22 +89,9 @@ Hub prompts are templates: the stored strings matter. When the user asks to crea
 
 ## Messages file format
 
-`--messages` must be a non-empty JSON array. Each object needs `role`; commonly also `content`. Optional: `tool_call_id`, `tool_calls`.
+`--messages` takes a JSON file path or inline JSON; for the array shape and an example, see [references/cli-prompts.md](references/cli-prompts.md#messages-json-shape). Variable format and `--model` rules are in **Concepts** above.
 
-Format-only example (not a default to paste — see Eliciting the prompt template):
-
-```json
-[
-  {"role": "SYSTEM", "content": "You are a concise trip planner. Keep responses under 200 words."},
-  {"role": "USER", "content": "{duration} itinerary for {destination} ({travel_style} style):\nResearch: {research}\nBudget: {budget_info}"}
-]
-```
-
-**Provider** (`--provider`): Required on `create` and `create-version`; values from `ax prompts create --help` (a narrower set than `ax ai-integrations`).
-
-**Model** (`--model`): Always pass an explicit model. If unknown, propose a provider-appropriate default and confirm before running.
-
-**Variable format:** Placeholders **must** use **single** braces `{name}`. Always pass `--input-variable-format F_STRING` for that shape. Only use `MUSTACHE` for `{{name}}` or `NONE` for no interpolation — do not ask the user unless they stated a non-default requirement.
+**Provider** (`--provider`): required on `create` and `create-version`; takes the uppercase values listed by `ax prompts create --help` (e.g. `OPEN_AI`). The `--provider` filter on `ax integrations list` uses lowercase values (e.g. `open_ai`) from a different, wider set.
 
 ---
 
@@ -223,16 +208,7 @@ ax prompts create \
   --commit-message "Initial version"
 ```
 
-**New version on existing prompt** (include `--space` when `PROMPT_NAME_OR_ID` is a **name**, not only an ID):
-```bash
-ax prompts create-version PROMPT_NAME_OR_ID \
-  --space SPACE \
-  --provider OPEN_AI \
-  --model gpt-4o \
-  --input-variable-format F_STRING \
-  --messages '[{"role":"SYSTEM","content":"Updated system text."},{"role":"USER","content":"{question}"}]' \
-  --commit-message "Describe what changed"
-```
+**New version on existing prompt:** run the **Workflow A** Step 4 `create-version` command with these messages (inline JSON works the same as a file path). Include `--space` when `PROMPT_NAME_OR_ID` is a name.
 
 Note the returned prompt ID (`pr_...`) and version ID (`prv_...`) for future commands.
 
@@ -312,17 +288,7 @@ ax prompts update NAME_OR_ID --description "Updated description" --space SPACE
 
 ### Step 4b: Change messages, model, or provider
 
-Use a **new version** (immutable history). Propose `--commit-message` (version description) and confirm **`--provider`** + **`--model`** + `--messages` before running.
-
-```bash
-ax prompts create-version PROMPT_NAME_OR_ID \
-  --space SPACE \
-  --provider OPEN_AI \
-  --model gpt-4o \
-  --input-variable-format F_STRING \
-  --messages ./updated_messages.json \
-  --commit-message "What changed and why"
-```
+Use a **new version** (immutable history): run the **Workflow A** Step 4 `create-version` command. Propose `--commit-message` (version description) and confirm **`--provider`** + **`--model`** + `--messages` before running.
 
 ### Step 4c: Delete prompt (all versions)
 

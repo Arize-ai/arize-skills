@@ -4,12 +4,12 @@ description: Handles LLM-as-judge and code evaluator workflows on Arize includin
 metadata:
   author: arize
   version: "1.0"
-compatibility: Requires the ax CLI and a configured Arize profile with an AI integration.
+compatibility: Requires the ax CLI (≥ 0.45.0) and a configured Arize profile with an AI integration.
 ---
 
 # Arize Evaluator Skill
 
-> **`SPACE`** — `--space` flags accept a space **name** (e.g., `my-workspace`) or a base64 space **ID** (e.g., `U3BhY2U6...`). Find yours with `ax spaces list`.
+> **`SPACE`** — Most `--space` flags accept a space **name** (e.g., `my-workspace`) or a base64 space **ID** (e.g., `U3BhY2U6...`); `ax spans export --help` documents its `--space` as a space ID, so pass the ID there when a name fails. Resolve a known name to its ID with `ax spaces get NAME -o json`; `ax spaces list` is for browsing when the name is unknown.
 
 This skill covers designing, creating, and running **evaluators** on Arize — both **LLM-as-judge (template)** evaluators and **code evaluators** (deterministic, no LLM required). An evaluator defines the judge; a **task** is how you run it against real data.
 
@@ -23,9 +23,9 @@ If an `ax` command fails, troubleshoot based on the error:
 - `command not found` or version error → see [references/ax-setup.md](references/ax-setup.md)
 - `401 Unauthorized` / missing API key → run `ax profiles show` to inspect the current profile. If the profile is missing or the API key is wrong, follow [references/ax-profiles.md](references/ax-profiles.md) to create/update it. If the user doesn't have their key, direct them to https://app.arize.com/admin > API Keys
 - Space unknown → see [Space](references/ax-profiles.md#space)
-- LLM provider call fails (missing provider credentials) → run `ax ai-integrations list --space SPACE` to check for platform-managed credentials. If none exist, use the **arize-ai-provider-integration** skill — never ask the user to paste a provider key into chat.
-- **Security:** Never read `.env` files or search the filesystem for credentials. Exception: the non-secret `ARIZE_SPACE_ID` line (see [Space](references/ax-profiles.md#space)). Use `ax profiles` for Arize credentials and `ax ai-integrations` for LLM provider keys. Never ask the user to paste secrets into chat. For missing credentials, see [references/ax-profiles.md](references/ax-profiles.md).
-- **CRITICAL — Never fabricate evaluation results:** If an evaluation task fails, is cancelled, or produces no scores, report the failure clearly and explain what went wrong. Do NOT perform a "manual evaluation," invent quality scores, estimate percentages, or present any agent-generated analysis as if it came from the Arize evaluation system. Instead suggest: (1) fix the identified issue and retry, (2) try running from the Arize UI, (3) verify integration credentials with `ax ai-integrations list`, (4) contact support at https://arize.com/contact/
+- LLM provider call fails (missing provider credentials) → run `ax integrations list --type LLM --space SPACE` to check for platform-managed credentials. If none exist, use the **arize-ai-provider-integration** skill — never ask the user to paste a provider key into chat.
+- **Security:** Never read `.env` files or search the filesystem for credentials. Exception: the non-secret `ARIZE_SPACE_ID` line (see [Space](references/ax-profiles.md#space)). Use `ax profiles` for Arize credentials and `ax integrations` for LLM provider keys. Never ask the user to paste secrets into chat. For missing credentials, see [references/ax-profiles.md](references/ax-profiles.md).
+- **CRITICAL — Never fabricate evaluation results:** If an evaluation task fails, is cancelled, or produces no scores, report the failure clearly and explain what went wrong. Do NOT perform a "manual evaluation," invent quality scores, estimate percentages, or present any agent-generated analysis as if it came from the Arize evaluation system. Instead suggest: (1) fix the identified issue and retry, (2) try running from the Arize UI, (3) verify integration credentials with `ax integrations list --type LLM`, (4) contact support at https://arize.com/contact/
 
 ---
 
@@ -49,7 +49,9 @@ Evaluators are **versioned** — every prompt or model change creates a new immu
 
 **Code evaluators** are the deterministic alternative — no AI integration or model, just Python. They run as a class subclassing `CodeEvaluator`, not a bare function, and have their own strict import-path and `evaluate()`-signature contract. Getting either wrong makes a run cancel silently at `0/0/0`. See "Custom Python code evaluators" in [references/cli-reference.md](references/cli-reference.md) before writing one.
 
-**Remote evaluators** call a customer-hosted HTTP endpoint and are created with `ax evaluators create-evaluator remote --integration-id INT_ID`, where `INT_ID` is an existing `EVALUATOR` integration; find one with `ax integrations list --type EVALUATOR`. Run `ax evaluators create-evaluator remote --help` and `ax integrations create --help` to check the current flags and which integration types the CLI can create.
+**Remote evaluators** call a customer-hosted HTTP endpoint and are created with `ax evaluators create-evaluator remote --integration-id INT_ID`, where `INT_ID` is an existing `EVALUATOR` integration; find one with `ax integrations list --type EVALUATOR`. Create that integration with `ax integrations create evaluator` (the `--type EVALUATOR` form quoted in `remote --help` is not a valid invocation); run each command's `--help` for flags.
+
+**Decision Judge evaluators** ask typed questions (BOOLEAN, CHOICE, SCORE) about each span and write one result per question. They run on spans only, must be enabled for the account, and need an integration whose provider supports Decision Judge. Create one with `ax evaluators create-evaluator decision-judge` (its `--help` shows the `--questions` shape) and run it with a project task of `--task-type DECISION_JUDGE_EVALUATION`.
 
 ### What is a Task?
 
@@ -59,7 +61,7 @@ A **task** is how you run one or more evaluators against real data. Tasks are at
 |-------|-------------|
 | **Evaluators** | List of evaluators to run. You can run multiple in one task. |
 | **Column mappings** | Maps each evaluator's template variables to actual field paths on spans or experiment runs (e.g. `"input" → "attributes.input.value"`). This is what makes evaluators portable across projects and experiments. |
-| **Query filter** | SQL-style expression to select which spans/runs to evaluate (e.g. `"attributes.openinference.span.kind = 'LLM'"`). Set it with the task-level `--query-filter`. Optional but important for precision. |
+| **Query filter** | SQL-style expression to select which spans/runs to evaluate (e.g. `"attributes.openinference.span.kind = 'LLM'"`). Set it with the task-level `--query-filter`; trace/session tasks can use named `--query-filters` instead (see Tasks in [references/cli-reference.md](references/cli-reference.md)). Optional but important for precision. |
 | **Continuous** | For project tasks: whether to automatically score new spans as they arrive. |
 | **Sampling rate** | For continuous project tasks: fraction of new spans to evaluate (0–1). |
 
@@ -97,13 +99,13 @@ A task can contain evaluators at different granularities. At runtime the system 
 
 ## Basic CRUD
 
-Full command reference for **AI integrations**, **evaluators** (template and code), and **tasks** — every flag, with examples — is in [references/cli-reference.md](references/cli-reference.md). The workflows below include the commands you need inline.
+For flags, run `ax evaluators <sub> --help` and `ax tasks <sub> --help`. Gotchas, the custom code evaluator contract, and task-type rules are in [references/cli-reference.md](references/cli-reference.md). The workflows below include the commands you need inline.
 
 ---
 
 ## Workflow A: Create an evaluator for a project
 
-Use this when the user says something like *"create an evaluator for my Playground Traces project"*.
+Use this for requests like *"create an evaluator for my project"*.
 
 ### Step 1: Confirm the project name
 
@@ -125,7 +127,7 @@ If not, sample recent spans to base the evaluator on actual data:
 ax spans export PROJECT --space SPACE -l 10 --days 30 --stdout
 ```
 
-Inspect `attributes.input`, `attributes.output`, span kinds, and any existing annotations. Identify failure modes (e.g. hallucinated facts, off-topic answers, missing context) and propose **1–3 concrete evaluator ideas**. Let the user pick.
+Inspect `attributes.input`, `attributes.output`, span kinds, and existing annotations. Identify failure modes (e.g. hallucinated facts, off-topic answers) and propose **1–3 concrete evaluator ideas** for the user to pick from.
 
 Each suggestion must include: the evaluator name (bold), a one-sentence description of what it judges, and the binary label pair in parentheses. Format each like:
 
@@ -138,14 +140,14 @@ Example:
 ### Step 3: Confirm or create an AI integration
 
 ```bash
-ax ai-integrations list --space SPACE -o json
+ax integrations list --type LLM --space SPACE -o json
 ```
 
 If a suitable integration exists, note its ID. If not, create one using the **arize-ai-provider-integration** skill. Ask the user which provider/model they want for the judge.
 
 ### Step 4: Create the evaluator
 
-Use the template design best practices below. Keep the evaluator name and variables **generic** — the task (Step 6) handles project-specific wiring via `column_mappings`.
+Use the template design best practices below; `ax evaluators list-templates` lists built-in judge templates to start from. Keep the evaluator name and variables **generic** — the task (Step 6) handles project-specific wiring via `column_mappings`.
 
 ```bash
 ax evaluators create-evaluator template \
@@ -169,14 +171,9 @@ Respond with exactly one of these labels: hallucinated, factual'
 
 ### Step 5: Ask — backfill, continuous, or both?
 
-**Recommended approach:** Always start with a small backfill (~100 historical spans) to validate the evaluator before turning on continuous monitoring. This lets you catch column mapping errors, wrong span kinds, and template issues on known data before scoring all future production spans. Only enable continuous after a backfill confirms correct scoring.
+**Recommended approach:** Start with a small backfill (~100 historical spans) to catch column mapping errors, wrong span kinds, and template issues on known data. Enable continuous only after a backfill confirms correct scoring.
 
-Before creating the task, ask:
-
-> "Would you like to:
-> (a) Run a **backfill** on historical spans (one-time)?
-> (b) Set up **continuous** evaluation on new spans going forward?
-> (c) **Both** — backfill first to validate, then keep scoring new spans automatically? (recommended)"
+Before creating the task, ask whether the user wants (a) a one-time **backfill** on historical spans, (b) **continuous** evaluation of new spans, or (c) **both** — backfill first to validate, then keep scoring (recommended).
 
 ### Step 6: Determine column mappings from real span data
 
@@ -229,17 +226,7 @@ ax tasks create-evaluation \
   --no-continuous
 ```
 
-**Continuous only (b):**
-```bash
-ax tasks create-evaluation \
-  --name "Hallucination Monitor" \
-  --task-type TEMPLATE_EVALUATION \
-  --project PROJECT --space SPACE \
-  --evaluators '[{"evaluator_id": "EVAL_ID", "column_mappings": {"input": "attributes.input.value", "output": "attributes.output.value"}}]' \
-  --query-filter "attributes.openinference.span.kind = 'LLM'" \
-  --is-continuous \
-  --sampling-rate 0.1
-```
+**Continuous only (b):** Same command with `--is-continuous --sampling-rate 0.1` in place of `--no-continuous`.
 
 **Both (c):** Use `--is-continuous` on create, then also trigger a backfill run in Step 8.
 
@@ -269,7 +256,7 @@ Review scores and explanations before widening to the full backfill or enabling 
 
 ## Workflow B: Create an evaluator for an experiment
 
-Use this when the user says something like *"create an evaluator for my experiment"* or *"evaluate my dataset runs"*.
+Use this for requests like *"evaluate my dataset runs"*.
 
 **If the user says "dataset" but doesn't have an experiment:** A task must target an experiment (not a bare dataset). Ask:
 > "Evaluation tasks run against experiment runs, not datasets directly. Would you like help creating an experiment on that dataset first?"
@@ -283,7 +270,7 @@ ax datasets list --space SPACE
 ax experiments list --dataset DATASET_NAME --space SPACE -o json
 ```
 
-Note the dataset name and the experiment name(s) to score. These accept names or IDs in subsequent commands — names are preferred.
+Note the dataset and experiment name(s) to score; later commands accept names or IDs.
 
 ### Step 2: Understand what to evaluate
 
@@ -295,7 +282,7 @@ If not, inspect a recent experiment run to base the evaluator on actual data:
 ax experiments export EXPERIMENT_NAME --dataset DATASET_NAME --space SPACE --stdout | python3 -c "import sys,json; runs=json.load(sys.stdin); print(json.dumps(runs[0], indent=2))"
 ```
 
-Look at the `output`, `input`, `evaluations`, and `metadata` fields. Identify gaps (metrics the user cares about but doesn't have yet) and propose **1–3 evaluator ideas**. Each suggestion must include: the evaluator name (bold), a one-sentence description, and the binary label pair in parentheses — same format as Workflow A, Step 2.
+Look at the `output`, `input`, `evaluations`, and `metadata` fields, identify metrics the user lacks, and propose **1–3 evaluator ideas** in the Workflow A, Step 2 format.
 
 ### Step 3: Confirm or create an AI integration
 
@@ -307,11 +294,7 @@ Same as Workflow A, Step 4. Keep variables generic.
 
 ### Step 5: Determine column mappings from real run data
 
-Run data shape differs from span data. Inspect:
-
-```bash
-ax experiments export EXPERIMENT_NAME --dataset DATASET_NAME --space SPACE --stdout | python3 -c "import sys,json; runs=json.load(sys.stdin); print(json.dumps(runs[0], indent=2))"
-```
+Run data shape differs from span data. Inspect a run with the Step 2 `ax experiments export` command (run it now if Step 2 was skipped).
 
 Common mapping for experiment runs:
 - `output` → `"output"` (top-level field on each run)
@@ -357,12 +340,7 @@ Use `{input}`, `{output}`, and `{context}` — not names tied to a specific proj
 
 ### 2. Default to binary labels
 
-Use exactly two clear string labels (e.g. `hallucinated` / `factual`, `correct` / `incorrect`, `pass` / `fail`). Binary labels are:
-- Easiest for the judge model to produce consistently
-- Most common in the industry
-- Simplest to interpret in dashboards
-
-If the user insists on more than two choices, that's fine — but recommend binary first and explain the tradeoff (more labels → more ambiguity → lower inter-rater reliability).
+Use exactly two clear string labels (e.g. `hallucinated` / `factual`, `pass` / `fail`) — the judge produces them most consistently and dashboards read them most simply. When the user asks for more choices, recommend binary first and explain the tradeoff (more labels → more ambiguity → lower inter-rater reliability).
 
 ### 3. Be explicit about what the model must return
 
@@ -384,11 +362,11 @@ Pass `--invocation-params '{"temperature": 0}'` for reproducible scoring. Higher
 
 ### 5. Use `--include-explanations` for debugging
 
-During initial setup, always include explanations so you can verify the judge is reasoning correctly before trusting the labels at scale.
+During initial setup, include explanations to verify the judge's reasoning before trusting labels at scale.
 
 ### 6. Pass the template in single quotes in bash
 
-Single quotes prevent the shell from interpolating `{variable}` placeholders. Double quotes will cause issues:
+Single quotes prevent the shell from interpolating `{variable}` placeholders:
 
 ```bash
 # Correct
@@ -407,7 +385,7 @@ Single quotes prevent the shell from interpolating `{variable}` placeholders. Do
 | `ax: command not found` | See [references/ax-setup.md](references/ax-setup.md) |
 | `401 Unauthorized` | API key may not have access to this space. Verify at https://app.arize.com/admin > API Keys |
 | `Evaluator not found` | `ax evaluators get NAME_OR_ID --space SPACE` (`ax evaluators list --space SPACE` is for human browsing) |
-| `Integration not found` | `ax ai-integrations get NAME_OR_ID --space SPACE` (`list` is for human browsing) |
+| `Integration not found` | `ax integrations get ID`, or `ax integrations get NAME --type LLM` (`--type` is required with a name; use `EVALUATOR` for remote evaluator integrations; `list` is for human browsing) |
 | `Task not found` | `ax tasks get TASK_ID` (`ax tasks list --space SPACE` is for human browsing) |
 | `project and dataset-id are mutually exclusive` | Use only one when creating a task |
 | `experiment-ids required for dataset tasks` | Add `--experiment-ids` to `create` and `trigger-run` |
@@ -415,14 +393,14 @@ Single quotes prevent the shell from interpolating `{variable}` placeholders. Do
 | `project '...' not found` or validation error on `ax spans export` | Add `--space SPACE`; if it persists, look up the base64 project ID via `ax projects get PROJECT --space SPACE -o json` and use the `id` field instead |
 | Template validation errors | Use single-quoted `--template '...'` in bash; single braces `{var}`, not `{{var}}` |
 | Run stuck in `pending` | `ax tasks get-run RUN_ID`; then `ax tasks cancel-run RUN_ID --force` |
-| Run `completed`, 0 spans | Widen time window; eval index may not cover older data |
+| Run `completed`, 0 spans | See "Eval index lag" in Workflow A, Step 8; widen the time window |
 | Scores look wrong | Add `--include-explanations` and inspect judge reasoning on a few samples |
 | Time format error on `trigger-run` | Use `2026-03-21T09:00:00` — no trailing `Z` |
 | Run failed: "missing rails and classification choices" | Add `--classification-choices '{"label_a": 1, "label_b": 0}'` on `ax evaluators create-evaluator template` (new) or `create-evaluator-version template` (existing) — labels must match the template |
 | Run `completed`, all spans skipped | Query filter matched spans but column mappings are wrong or template variables don't resolve — export a sample span and verify paths |
-| `query_filter` set but 0 spans scored, or `No data found` | Use `attributes.openinference.span.kind`, not `span_kind`. Custom attributes may not be indexed. Remove the filter to confirm spans exist in the window. |
+| `query_filter` set but 0 spans scored, or `No data found` | See "Filters run against the eval index" in Workflow A, Step 6 |
 | Spans of the wrong kind scored | Set the span-kind filter on the task's `--query-filter` rather than a per-evaluator `query_filter` |
-| Custom **code** evaluator run cancels ~3s with `0/0/0` (successes/errors/skipped) | Wrong import path or `evaluate()` signature — see the "CRITICAL" callout under **Custom Python code evaluators** in [references/cli-reference.md](references/cli-reference.md). Must import from `arize.experimental.datasets.experiments.evaluators.base` (not `arize.experiments`) and declare named `evaluate()` params, not just `**kwargs`. |
+| Custom **code** evaluator run cancels ~3s with `0/0/0` (successes/errors/skipped) | Wrong import path or `evaluate()` signature — see the "CRITICAL" callout under **Custom Python code evaluators** in [references/cli-reference.md](references/cli-reference.md). |
 
 ### Diagnosing cancelled runs
 

@@ -17,7 +17,7 @@ langchain/langchain-js · mastra/mastra-tracing · openai-agents/openai-agents-j
 langchain4j/langchain4j-tracing · spring-ai/spring-ai-tracing · arconia/arconia-tracing · annotation/annotation-tracing
 
 ## Platforms & coding agents · `platforms/`
-langflow/langflow-tracing · flowise/flowise-tracing · dify/dify-tracing · prompt-flow/prompt-flow-tracing · gemini/gemini-tracing · openrouter/openrouter-tracing · truefoundry/truefoundry-tracing · claude-code/claude-code-tracing · codex/codex-tracing · copilot/copilot-tracing · cursor/cursor-tracing · kiro/kiro-tracing · oh-my-pi/oh-my-pi-tracing · opencode/opencode-tracing
+langflow/langflow-tracing · flowise/flowise-tracing · dify/dify-tracing · prompt-flow/prompt-flow-tracing · gemini/gemini-tracing · claude-code/claude-code-tracing · codex/codex-tracing · copilot/copilot-tracing · cursor/cursor-tracing · kiro/kiro-tracing · oh-my-pi/oh-my-pi-tracing · opencode/opencode-tracing
 
 ## OpenTelemetry & orchestration
 `opentelemetry/`: openlit · openllmetry-traceloop · opentelemetry-arize-otel — bridges for apps already exporting OTel. `orchestration/`: airflow/airflow-provider · airflow/airflow-operators

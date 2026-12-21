@@ -38,8 +38,8 @@ Query runs (sample only): `POST /api/v2/runs/query` or SDK `list_runs` with a sh
 
 ## Historical runs → Arize AX
 
-Preferred path for AX UI history: from this installed skill's root run
-`python scripts/migrate_vendor_traces.py --vendor langsmith --source-project PROJECT --arize-project DEST`.
+Preferred path for AX UI history, with `SKILL_ROOT` set to this installed skill's absolute root:
+`python "$SKILL_ROOT/scripts/migrate_vendor_traces.py" --vendor langsmith --source-project PROJECT --arize-project DEST`.
 That exports the most recent root runs (plus their children) via the LangSmith API/SDK and ingests OpenInference spans over OTLP
 (with `output.value`, `session.id`, and parent links mapped). Install [helper dependencies](../scripts/requirements.txt) first.
 

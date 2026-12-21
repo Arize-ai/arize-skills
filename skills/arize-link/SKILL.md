@@ -38,7 +38,7 @@ Prefer the CLI over asking the user for IDs that it can provide:
 ax organizations list --output json
 ```
 
-Use `.organizations[].id` for the organization ID. If more than one organization is returned, match the user-provided organization name or ask them to choose.
+Use `.organizations[].id` for the organization ID. When the organization name is known, run `ax organizations get "{org_name}" --output json` and use its `id` instead; listing is for choosing among organizations. If more than one organization is returned, match the user-provided organization name or ask them to choose.
 
 To discover a project ID, list projects in the relevant space:
 
@@ -123,7 +123,7 @@ Prefer tight windows; 90-day windows load slowly.
 
 ## Instructions
 
-1. Gather IDs from user, exported data, URL context, or the CLI. Use `ax organizations list --output json` to obtain `org_id`; use `ax projects list` to obtain `project_id` when needed.
+1. Gather IDs from user, exported data, URL context, or the CLI. Obtain `org_id` as described under "Discover organization and project IDs"; use `ax projects list` to obtain `project_id` when needed.
 2. Verify all path IDs are base64-encoded.
 3. Determine `startA`/`endA` using the priority order above for trace, span, and session links.
 4. Substitute into the appropriate template and present as a clickable markdown link.
@@ -135,7 +135,7 @@ Prefer tight windows; 90-day windows load slowly.
 | "No data" / empty view | Trace outside time window — widen `startA`/`endA` (±1h → ±1d → 90d). |
 | 404 | ID wrong or not base64. Re-check `org_id` with `ax organizations list --output json`, `project_id` with `ax projects list`, and `space_id` from the browser URL. |
 | Span not highlighted | `span_id` may belong to a different trace. Verify against exported span data. |
-| `org_id` unknown | Run `ax organizations list --output json` and use `.organizations[].id`. If the CLI cannot access the organization, ask the user to copy it from their Arize browser URL. |
+| `org_id` unknown | Resolve it as described under "Discover organization and project IDs". If the CLI cannot access the organization, ask the user to copy it from their Arize browser URL. |
 
 ## Related Skills
 

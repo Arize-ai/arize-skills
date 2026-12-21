@@ -32,7 +32,7 @@ Move LangSmith data into Arize AX. **Historical traces are in scope** — export
 
 Proceed with the task. If something fails, troubleshoot from the error:
 
-- `ax` missing / version error → [ax setup](references/ax-setup.md)
+- `ax` missing / version error → [setup guide](references/ax-setup.md)
 - `401 Unauthorized` / missing Arize key → [ax profiles](references/ax-profiles.md) (or ask the user for `ARIZE_API_KEY` + `ARIZE_SPACE_ID` for OTLP)
 - LangSmith auth → ask for `LANGSMITH_API_KEY` (and workspace id if needed); never invent keys
 - **Security:** Never read `.env` files or search the filesystem for credentials
@@ -86,13 +86,13 @@ Target AX space + **destination project name** (create with `ax projects create`
 
 ### Step 2 — Import historical traces (required for trace migration)
 
-Locate this installed skill's root and run its bundled commands by absolute path, so they work from any workspace. Check the chosen interpreter is Python 3.10 or later. Create an isolated environment if needed and install the [helper dependencies](scripts/requirements.txt) (`langsmith`).
+Set `SKILL_ROOT` to this installed skill's absolute root so bundled commands run from any directory. Check the interpreter is Python 3.10+. Create an isolated environment if needed and install the [helper dependencies](scripts/requirements.txt) (`langsmith`).
 
 `--limit` is the number of **root runs** (newest first). The importer over-fetches and includes each selected root's children so `--limit` does not split a tree. If a parent still falls outside the fetched window, the script warns on stderr and promotes that span to a root — raise `--limit` (default 200) instead of treating the orphan as a real root.
 
 ```bash
 export ARIZE_API_KEY=... ARIZE_SPACE_ID=... LANGSMITH_API_KEY=...
-python scripts/migrate_vendor_traces.py \
+python "$SKILL_ROOT/scripts/migrate_vendor_traces.py" \
   --vendor langsmith \
   --source-project SOURCE_PROJECT \
   --arize-project DEST_PROJECT \
@@ -153,4 +153,4 @@ Use `.arize-tmp-migrate/langsmith/` for raw exports and verify dumps. These file
 - [LangSmith export recipes](references/langsmith-export.md)
 - [Trace importer](scripts/migrate_vendor_traces.py)
 - [ax profiles](references/ax-profiles.md)
-- [ax setup](references/ax-setup.md)
+- [Setup guide](references/ax-setup.md)

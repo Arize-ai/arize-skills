@@ -4,7 +4,7 @@ description: "Manages Arize users, organizations, spaces, projects, roles, role 
 metadata:
   author: arize
   version: "1.0"
-compatibility: Requires the ax CLI (≥ 0.39.0) and a configured Arize profile with org-admin privileges.
+compatibility: Requires the ax CLI (≥ 0.45.0) and a configured Arize profile with org-admin privileges.
 ---
 
 # Arize Admin Skill
@@ -70,7 +70,7 @@ If the user says "delete" an API key, use `ax api-keys revoke` to invalidate it.
 - **Organization** — a named grouping within an account (e.g. one per business unit). Spaces live inside organizations. Users are added to the account first, then to orgs, then to spaces.
 - **Space** — a workspace that isolates traces, datasets, and projects. A user must be an org member before they can be added to a space within that org.
 - **Role** — a named set of permissions. Predefined roles are system-managed. Custom roles are created by admins. The roles for org/space membership (`ADMIN`, `MEMBER`, `READ_ONLY`, `ANNOTATOR`) are separate from custom RBAC roles used with `ax role-bindings`.
-- **Role binding** — fine-grained assignment of a custom role to a user on a specific resource (a space or a project).
+- **Role binding** — fine-grained assignment of a custom role to a user on a specific resource (a space, project, prompt, or dataset).
 - **Resource restriction** — marks a project so that only users with an explicit role binding on that project can access it. Roles bound at any higher hierarchy level (space, org, account) are excluded.
 - **API key** — either a *user* key (authenticates as the creator, full user permissions) or a *service* key (scoped to a specific space, for automated pipelines).
 
@@ -193,11 +193,13 @@ ax roles delete "Data Scientist" --force   # ⚠ confirm first — predefined ro
 
 **Finding available permissions:** Run `ax roles get <predefined-role> -o json` on a system role (e.g. `Member`, `Admin`) to see valid permission names.
 
+**SAML role mappings:** `ax saml-identity-providers role-mappings --help` (Enterprise account-admin).
+
 ---
 
 ## Role Bindings
 
-Fine-grained assignment of a custom role to a user on a specific resource (space or project).
+Fine-grained assignment of a custom role to a user on a specific resource. `--resource-type` accepts `SPACE`, `PROJECT`, `PROMPT`, or `DATASET`.
 
 ```bash
 # Assign at space level
@@ -229,11 +231,11 @@ Idempotent — if a binding already exists for the user on that resource, exits 
 
 ## Resource Restrictions
 
-Restricts a **project, dashboard, or prompt** so only users with an explicit role binding on that resource can access it. Space/org-level roles are excluded.
+Restricts a **project, dashboard, prompt, or dataset** so only users with an explicit role binding on that resource can access it. Space/org-level roles are excluded.
 
 ```bash
 ax resource-restrictions list                                          # all restrictions, paginated
-ax resource-restrictions list --resource-type DASHBOARD                # filter to one resource type (PROJECT, DASHBOARD, or PROMPT)
+ax resource-restrictions list --resource-type DASHBOARD                # filter to one resource type (PROJECT, DASHBOARD, PROMPT, or DATASET)
 ax resource-restrictions list --limit 50 --cursor PAGINATION_CURSOR    # fetch next page
 
 ax resource-restrictions restrict --resource-id RESOURCE_GLOBAL_ID     # idempotent

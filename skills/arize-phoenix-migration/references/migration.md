@@ -23,7 +23,7 @@ python -m venv .venv-phoenix-migration
 
 Add the virtual environment and `migration-local/` to the workspace's ignore rules. On Windows, use the virtual environment's `Scripts/python.exe` path.
 
-All commands print JSON without raw payloads or credentials. Exit codes: `0` for a completed operation, `1` for an error, `2` for missing configuration, and `3` for verification that did not establish success. An import result of `uploaded_unverified` still requires the verify command.
+All commands print JSON without raw payloads or credentials. Trace command exit codes: `0` for a completed operation (including an import that reports `uploaded_unverified`), `1` for an error, `2` for missing configuration (`needs_input`), and `3` only when verify reports `uploaded_unverified`. An import result of `uploaded_unverified` still requires the verify command.
 
 ## Data and verification
 
@@ -83,10 +83,12 @@ Common cases:
 Use a separate manifest for non-trace data:
 
 ```bash
-python scripts/migrate_data.py export --env-file /private/path/.env --manifest /private/path/data.json
-python scripts/migrate_data.py import --env-file /private/path/.env --manifest /private/path/data.json --prefix migrated-
-python scripts/migrate_data.py verify --env-file /private/path/.env --manifest /private/path/data.json
+.venv-phoenix-migration/bin/python "$SKILL_ROOT/scripts/migrate_data.py" export --env-file .env --manifest migration-local/data.json
+.venv-phoenix-migration/bin/python "$SKILL_ROOT/scripts/migrate_data.py" import --env-file .env --manifest migration-local/data.json --prefix migrated-
+.venv-phoenix-migration/bin/python "$SKILL_ROOT/scripts/migrate_data.py" verify --env-file .env --manifest migration-local/data.json
 ```
+
+Data commands exit `0` for `exported`, `imported_unverified`, or `verified`, `1` for an error, and `3` when verify reports `different`.
 
 Repeat `--dataset <name-or-id>` during export to select datasets. With no selection, all Phoenix datasets are exported. The export walks dataset versions oldest to newest and includes each version's full example snapshot, experiments, task runs, and stored evaluation runs. The manifest is checksummed and owner-only.
 

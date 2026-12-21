@@ -1,13 +1,12 @@
 # NVIDIA NIM Provider
 
-`ax ai-integrations create` example for the `NVIDIA_NIM` provider. Referenced from `SKILL.md`. Reference env var names, never raw key values.
+Runnable `ax integrations create llm nvidia-nim` example. Referenced from `SKILL.md`. Reference env var names, never raw key values.
 
 ```bash
-ax ai-integrations create \
+ax integrations create llm nvidia-nim \
   --name "My NVIDIA NIM Integration" \
-  --provider NVIDIA_NIM \
   --api-key $NVIDIA_API_KEY \
   --enable-default-models
 ```
 
-`--base-url` and `--api-key` are both optional: omit `--base-url` to use NVIDIA's hosted endpoint, or set it to a self-hosted NIM endpoint (e.g. `--base-url "https://my-nim.example.com/v1"`).
+Omit `--base-url` to use NVIDIA's hosted endpoint; set it to a self-hosted NIM endpoint (e.g. `https://my-nim.example.com/v1`) otherwise. `--api-key` is optional for a self-hosted endpoint that needs no key. A model source (`--enable-default-models` or `--model-name`) is required.

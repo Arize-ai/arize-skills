@@ -9,7 +9,7 @@ compatibility: Requires the ax CLI and a configured Arize profile.
 
 # Arize Prompt Optimization Skill
 
-> **`SPACE`** — `--space` flags accept a space **name** (e.g., `my-workspace`) or a base64 space **ID** (e.g., `U3BhY2U6...`). Confirm a known name with `ax spaces get NAME`; `ax spaces list` is for human browsing.
+> **`SPACE`** — `--space` flags accept a space **name** (e.g., `my-workspace`) or a base64 space **ID** (e.g., `U3BhY2U6...`). Confirm a known name with `ax spaces get NAME`; `ax spaces list` is for human browsing. `ax spans export --help` documents `--space` as a space ID; pass the ID there when holding one.
 
 ## Related skills
 
@@ -19,24 +19,7 @@ compatibility: Requires the ax CLI and a configured Arize profile.
 
 ### Where Prompts Live in Trace Data
 
-LLM applications emit spans following OpenInference semantic conventions. Prompts are stored in different span attributes depending on the span kind and instrumentation:
-
-| Column | What it contains | When to use |
-|--------|-----------------|-------------|
-| `attributes.llm.input_messages` | Structured chat messages (system, user, assistant, tool) in role-based format | **Primary source** for chat-based LLM prompts |
-| `attributes.llm.input_messages.roles` | Array of roles: `system`, `user`, `assistant`, `tool` | Extract individual message roles |
-| `attributes.llm.input_messages.contents` | Array of message content strings | Extract message text |
-| `attributes.input.value` | Serialized prompt or user question (generic, all span kinds) | Fallback when structured messages are not available |
-| `attributes.llm.prompt_template.template` | Template with `{variable}` placeholders (e.g., `"Answer {question} using {context}"`) | When the app uses prompt templates |
-| `attributes.llm.prompt_template.variables` | Template variable values (JSON object) | See what values were substituted into the template |
-| `attributes.output.value` | Model response text | See what the LLM produced |
-| `attributes.llm.output_messages` | Structured model output (including tool calls) | Inspect tool-calling responses |
-
-### Finding Prompts by Span Kind
-
-- **LLM span** (`attributes.openinference.span.kind = 'LLM'`): Check `attributes.llm.input_messages` for structured chat messages, OR `attributes.input.value` for a serialized prompt. Check `attributes.llm.prompt_template.template` for the template.
-- **Chain/Agent span**: `attributes.input.value` contains the user's question. The actual LLM prompt lives on **child LLM spans** -- navigate down the trace tree.
-- **Tool span**: `attributes.input.value` has tool input, `attributes.output.value` has tool result. Not typically where prompts live.
+Chat prompts live on **LLM** spans (`attributes.openinference.span.kind = 'LLM'`) in `attributes.llm.input_messages` (pair `.roles` with `.contents` by index); fall back to `attributes.input.value`, and read `attributes.llm.prompt_template.template` / `.variables` for templated prompts. Chain/Agent spans hold only the user question; the prompt is on their child LLM spans. For the full OpenInference column map, use the **arize-trace** skill (`references/span-columns.md`).
 
 ### Performance Signal Columns
 
@@ -62,9 +45,9 @@ If an `ax` command fails, troubleshoot based on the error:
 - `command not found` or version error → see [references/ax-setup.md](references/ax-setup.md)
 - `401 Unauthorized` / missing API key → run `ax profiles show` to inspect the current profile. If the profile is missing or the API key is wrong, follow [references/ax-profiles.md](references/ax-profiles.md) to create/update it. If the user doesn't have their key, direct them to https://app.arize.com/admin > API Keys
 - Space unknown → see [Space](references/ax-profiles.md#space)
-- Project unclear → ask the user, or run `ax projects list -o json --limit 100` and present as selectable options
-- LLM provider call fails (missing provider credentials) → run `ax ai-integrations list --space SPACE` to check for platform-managed credentials. If none exist, use the **arize-ai-provider-integration** skill — never ask the user to paste a provider key into chat.
-- **Security:** Never read `.env` files or search the filesystem for credentials. Exception: the non-secret `ARIZE_SPACE_ID` line (see [Space](references/ax-profiles.md#space)). Use `ax profiles` for Arize credentials and `ax ai-integrations` for LLM provider keys. Never ask the user to paste secrets into chat. For missing credentials, see [references/ax-profiles.md](references/ax-profiles.md).
+- Project unclear → ask the user, or run `ax projects list -o json -l 100` and present as selectable options
+- LLM provider call fails (missing provider credentials) → run `ax integrations list --space SPACE` to check for platform-managed credentials. If none exist, use the **arize-ai-provider-integration** skill — never ask the user to paste a provider key into chat.
+- **Security:** Never read `.env` files or search the filesystem for credentials. Exception: the non-secret `ARIZE_SPACE_ID` line (see [Space](references/ax-profiles.md#space)). Use `ax profiles` for Arize credentials and `ax integrations` for LLM provider keys. Never ask the user to paste secrets into chat. For missing credentials, see [references/ax-profiles.md](references/ax-profiles.md).
 
 ### When you must ask the user first
 

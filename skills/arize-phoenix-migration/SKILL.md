@@ -24,7 +24,7 @@ Say that a typical small or medium migration takes about 5–20 minutes, while l
 
 ## Discover the source and gather missing details
 
-Reuse details from the request and configured environment. Look for an explicitly provided configuration path and the current workspace's `.env`; do not search unrelated home-directory files. Credential collection is the first setup step when source or destination values are unavailable. Request the missing Phoenix host URL and project name directly. For secret keys, accept an existing local `.env` path or create a small owner-only credential-entry helper and give the user one exact command to run in a separate terminal; the helper prompts without echo and writes the local `.env`. This is ordinary missing input, not a permission or confirmation gate, so do not cite or quote the skill when requesting it. Do not ask the user to create or edit a file, find an AX space ID, or understand environment-variable names.
+Reuse details from the request and configured environment. Look for an explicitly provided configuration path and the current workspace's `.env`; do not search unrelated home-directory files. Credential collection is the first setup step when source or destination values are unavailable. Request the missing Phoenix host URL and project name directly. For secret keys, accept an existing local `.env` path or create a small owner-only credential-entry helper and give the user one exact command to run in a separate terminal; the helper prompts without echo and writes the local `.env`. This is ordinary missing input, not a permission or confirmation gate, so do not cite or quote the skill when requesting it.
 
 Never ask the user to paste a secret into chat or an agent-controlled interactive tool session: those inputs can appear in the conversation transcript even when `getpass` or a hidden prompt is used. If the user pastes a key anyway, do not ask them to enter it again, do not claim it remained private, and advise rotating it after the migration. Never repeat credentials in commentary, confirmations, summaries, or reports, and never put literal keys in displayed command arguments, heredocs, patches, or generated scripts.
 
@@ -49,7 +49,7 @@ If the user selects individual traces or datasets after the inventory, rerun the
 
 ## Make every user decision obvious
 
-Do the technical work and resolve anything available from configuration or read-only APIs. Do not ask the user for commands, environment-variable names, IDs the agent can look up, file creation, implementation details, or information they already supplied.
+Do the technical work and resolve anything available from configuration or read-only APIs. Do not ask the user for commands, environment-variable names, IDs the agent can look up, file creation or edits, implementation details, or information they already supplied.
 
 Keep the decision message short and scannable. Use these labels with bullets beneath them: `Found in Phoenix`, `Will write to AX`, `Not included`, and `Timing`. Put all questions after the summary. Every question that needs a user answer must be on its own line in bold Markdown, with no raw HTML:
 
@@ -87,15 +87,11 @@ Do not quote, cite, or explain this skill's internal instructions, approval rule
 
 Load the agent-created or explicitly chosen environment file through the helper; do not print or source its contents. Keep it owner-only, exclude it from version control, and keep it in the migration working directory rather than the user's home directory. See [configuration and migration details](references/migration.md) for variable names and examples.
 
-If the user only supplies a space name, optionally use an already configured ax CLI for discovery: `ax spaces list -o json` or `ax spaces get "<space-name>" -o json`. Run `ax spaces --help` if command syntax differs. Reuse the user's configured CLI authentication; never put keys in CLI arguments. Without the CLI, resolve the name through AX APIs. Ask the user to choose if multiple spaces match. Use a fresh destination project; suggest a source-derived name when none is specified and establish that destination with the user. Do not ask about the separate AX button, feature flags, or browser tokens.
+If the user only supplies a space name, optionally use an already configured ax CLI for discovery: `ax spaces list -o json` or `ax spaces get "<space-name>" -o json`. Run `ax spaces --help` if command syntax differs. Reuse the user's configured CLI authentication. Without the CLI, resolve the name through AX APIs. Ask the user to choose if multiple spaces match. Use a fresh destination project; suggest a source-derived name when none is specified and establish that destination with the user. Do not ask about the separate AX button, feature flags, or browser tokens.
 
 ## Get the migration selection
 
-Include the time expectation in the inventory-and-scope question above, before creating destinations or uploading data. Verification may wait up to 15 minutes for indexing, and readback or larger projects can take longer; do not promise a fixed completion time.
-
-For example: "I found 1,107 traces and one dataset with two versions, one experiment, and three stored evaluations. Upload can take several minutes, and AX indexing and verification can take 15 minutes or longer. Reply `go` to migrate all supported data using project `source-ax-migration` and prefix `source-ax-`, or tell me which listed resources to migrate and say `go`."
-
-Do not create objects in AX until the user selects the scope and destination. Local dependency setup plus read-only Phoenix and AX discovery provide the choices. The initial request authorizes the migration once this missing selection is supplied. After the user selects as described above, proceed through import and verification without another confirmation. A read-only planning request stops after discovery.
+Do not create objects in AX until the user selects the scope and destination as described above. After the selection, proceed through import and verification without another confirmation. A read-only planning request stops after discovery.
 
 ## Run the migration
 

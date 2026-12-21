@@ -33,7 +33,7 @@ Move Langfuse data into Arize AX. **Historical traces are in scope** — export 
 
 Proceed with the task. If something fails, troubleshoot from the error:
 
-- `ax` missing / version error → [ax setup](references/ax-setup.md)
+- `ax` missing / version error → [setup guide](references/ax-setup.md)
 - `401 Unauthorized` / missing Arize key → [ax profiles](references/ax-profiles.md) (or ask for `ARIZE_API_KEY` + `ARIZE_SPACE_ID` for OTLP)
 - Langfuse auth → ask for `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, and `LANGFUSE_BASE_URL`
 - **Security:** Never read `.env` files or search the filesystem for credentials
@@ -85,12 +85,12 @@ Target AX space + destination project name. Confirm Langfuse host/region.
 
 ### Step 2 — Import historical traces
 
-Locate this installed skill's root and run its bundled commands by absolute path, so they work from any workspace. Check the chosen interpreter is Python 3.10 or later. Create an isolated environment if needed; see [helper dependencies](scripts/requirements.txt) (Langfuse uses the public REST API, so extra packages are optional).
+Set `SKILL_ROOT` to this installed skill's absolute root so bundled commands run from any directory. Check the interpreter is Python 3.10+. Create an isolated environment if needed; see [helper dependencies](scripts/requirements.txt) (Langfuse uses the public REST API, so extra packages are optional).
 
 ```bash
 export ARIZE_API_KEY=... ARIZE_SPACE_ID=...
 export LANGFUSE_PUBLIC_KEY=... LANGFUSE_SECRET_KEY=... LANGFUSE_BASE_URL=...
-python scripts/migrate_vendor_traces.py \
+python "$SKILL_ROOT/scripts/migrate_vendor_traces.py" \
   --vendor langfuse \
   --arize-project DEST_PROJECT \
   --limit 200
@@ -146,4 +146,4 @@ Summarize spans imported, sample `output.value`, session coverage, prompts/versi
 - [Langfuse export recipes](references/langfuse-export.md)
 - [Trace importer](scripts/migrate_vendor_traces.py)
 - [ax profiles](references/ax-profiles.md)
-- [ax setup](references/ax-setup.md)
+- [Setup guide](references/ax-setup.md)

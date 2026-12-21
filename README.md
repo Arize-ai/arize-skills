@@ -56,7 +56,7 @@ The installer detects installed agents and optionally installs the `ax` CLI. Use
 
 ### Option 3: ax CLI
 
-If you already have `ax` installed (v0.39.0+):
+If you already have `ax` installed (v0.45.0+):
 
 ```bash
 ax skills install                                    # interactive
@@ -116,7 +116,7 @@ ax profiles create staging --api-key YOUR_STAGING_KEY
 
 # Update an existing profile (patches only what you specify)
 ax profiles update --api-key NEW_API_KEY
-ax profiles update --region us-east-1b
+ax profiles update --region US
 
 # Other profile management
 ax profiles list

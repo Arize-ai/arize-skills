@@ -1,86 +1,28 @@
-# Arize Evaluator — CLI Command Reference
+# Arize Evaluator — CLI Gotchas and Contracts
 
-Full CRUD reference for AI integrations, evaluators (template and code), and tasks. Referenced from `SKILL.md`.
+Behavior that `--help` does not cover for integrations, evaluators, and tasks. Referenced from `SKILL.md`. For flags, run `ax evaluators <sub> --help`, `ax evaluators create-evaluator <template|code|remote|decision-judge> --help`, and `ax tasks <sub> --help`.
 
+### Integrations
 
-### AI Integrations
-
-AI integrations store the LLM provider credentials the evaluator uses. Check for an existing integration first with `ax ai-integrations list --space SPACE`. If none exists, use the **arize-ai-provider-integration** skill to create one for the needed provider (OpenAI, Anthropic, Azure, Bedrock, Vertex, Gemini, NVIDIA NIM, LiteLLM, Fireworks AI, Together AI, DeepSeek, or custom).
+LLM-as-judge evaluators use an LLM integration's credentials. Check for one with `ax integrations list --type LLM --space SPACE -o json` (the default list mixes LLM and AGENT integrations; remote evaluator integrations appear only with `--type EVALUATOR`). If none exists, use the **arize-ai-provider-integration** skill to create one.
 
 Copy the returned integration ID — it is required for `ax evaluators create-evaluator template --ai-integration-id`.
 
 ### Evaluators
 
-```bash
-# Get directly by name or ID (--space is required with a name)
-ax evaluators get NAME_OR_ID --space SPACE -o json
-# Browse (for humans; --name is a substring filter)
-ax evaluators list --space SPACE --name "Hallucination"
-ax evaluators list-versions NAME_OR_ID --space SPACE
-ax evaluators get-version VERSION_ID
-
-# Update metadata only (name, description — not prompt/code)
-ax evaluators update NAME_OR_ID \
-  --name "New Name" \
-  --description "Updated description"
-
-# Delete (permanent — removes all versions)
-ax evaluators delete NAME_OR_ID --space SPACE --force
-```
-
-#### Template evaluators (LLM-as-judge)
-
-```bash
-# Create a template evaluator (LLM-as-judge)
-ax evaluators create-evaluator template \
-  --name "Answer Correctness" \
-  --space SPACE \
-  --description "Judges if the model answer is correct" \
-  --template-name "correctness" \
-  --commit-message "Initial version" \
-  --ai-integration-id INT_ID \
-  --model-name "gpt-4o" \
-  --include-explanations \
-  --use-function-calling \
-  --classification-choices '{"correct": 1, "incorrect": 0}' \
-  --template 'Judge if the response answers the question. Question: {input} Response: {output} Labels: correct, incorrect'
-
-# Create a new template version (for prompt or model changes — versions are immutable)
-ax evaluators create-evaluator-version template NAME_OR_ID \
-  --space SPACE \
-  --commit-message "Added context grounding" \
-  --template-name "correctness" \
-  --ai-integration-id INT_ID \
-  --model-name "gpt-4o" \
-  --include-explanations \
-  --classification-choices '{"correct": 1, "incorrect": 0}' \
-  --template 'Updated prompt with {input}, {output}, {context}'
-```
-
-Run `ax evaluators create-evaluator template --help` for the full flag list. `--classification-choices` is optional: omit it only for freeform (non-classification) output.
+- `ax evaluators get NAME_OR_ID --space SPACE -o json` fetches directly; `--space` is required with a name. `ax evaluators list` is for human browsing.
+- `ax evaluators update` changes only name and description. Prompt, model, or code changes go through `ax evaluators create-evaluator-version <template|code>`, which creates a new immutable version.
+- `ax evaluators delete` removes every version.
 
 #### Code evaluators (deterministic, no LLM)
 
-Code evaluators run without an AI integration — they use deterministic logic (regex, JSON checks, keyword matching, or custom Python). Use them for fast, low-cost checks that don't need language understanding.
-
-**Managed code evaluators** use built-in patterns:
+Code evaluators run without an AI integration — they use deterministic logic (regex, JSON checks, keyword matching, or custom Python). Use them for fast, low-cost checks that don't need language understanding. Run them with a task of `--task-type CODE_EVALUATION`.
 
 `--variables` is a JSON array of the input column names the check reads (e.g.
-`'["output"]'`). Any configuration the managed check needs — a regex pattern, a keyword
-list — goes through `--static-params`, not `--variables`.
+`'["output"]'`). Any configuration the check needs — a regex pattern, a keyword
+list, a threshold — goes through `--static-params`, not `--variables`:
 
 ```bash
-# Managed: check output is valid JSON
-ax evaluators create-evaluator code \
-  --name "JSON Format Check" \
-  --space SPACE \
-  --commit-message "Initial version" \
-  --code-type managed \
-  --code-name "json_check" \
-  --managed-evaluator JSON_PARSEABLE \
-  --variables '["output"]'
-
-# Managed: check output contains required keywords
 ax evaluators create-evaluator code \
   --name "Safety Keywords" \
   --space SPACE \
@@ -91,8 +33,6 @@ ax evaluators create-evaluator code \
   --variables '["output"]' \
   --static-params '[{"name": "keywords", "type": "STRING_ARRAY", "default_value": ["unsafe", "harmful", "illegal"]}]'
 ```
-
-Run `ax evaluators create-evaluator code --help` for the accepted `--managed-evaluator` values; pass the value exactly as listed (uppercase).
 
 **Custom Python code evaluators:**
 
@@ -139,7 +79,8 @@ per row goes through `--static-params` and is read inside `evaluate()` as `self.
 
 Write the import block and the class to their own files and pass each with `@filepath`.
 Loading from files keeps the class readable and avoids shell-quoting mistakes in the
-import block — prefer this for anything beyond a trivial evaluator.
+import block. When inlining instead, single-quote each block so the shell does not
+interpolate the Python.
 
 `my_evaluator_imports.py`:
 
@@ -187,7 +128,6 @@ class JSONSchemaEval(CodeEvaluator):
 ```
 
 ```bash
-# Custom Python (recommended): load imports + class from files
 ax evaluators create-evaluator code \
   --name "JSON Schema Check" \
   --space SPACE \
@@ -200,151 +140,15 @@ ax evaluators create-evaluator code \
   --code @./my_evaluator.py
 ```
 
-You *can* inline both blocks instead, single-quoting each so the shell does not
-interpolate the Python — but for anything with its own imports or multiple branches
-like this, the file-based form above is easier to read and less error-prone:
-
-```bash
-# Custom Python (inline): workable, but harder to maintain than the file form
-ax evaluators create-evaluator code \
-  --name "JSON Schema Check" \
-  --space SPACE \
-  --commit-message "Initial version" \
-  --code-type custom \
-  --code-name "json_schema_eval" \
-  --variables '["prediction"]' \
-  --static-params '[{"name": "required_keys", "type": "STRING_ARRAY", "default_value": ["answer", "confidence"]}]' \
-  --imports 'import json
-
-from arize.experimental.datasets.experiments.evaluators.base import (
-    EvaluationResult,
-    CodeEvaluator,
-)' \
-  --code 'class JSONSchemaEval(CodeEvaluator):
-    def evaluate(self, *, prediction=None, **kwargs) -> EvaluationResult:
-        required_keys = self.required_keys or []
-        try:
-            parsed = json.loads(prediction or "")
-        except (TypeError, ValueError) as exc:
-            return EvaluationResult(
-                label="fail",
-                score=0.0,
-                explanation=f"output is not valid JSON: {exc}",
-            )
-        if not isinstance(parsed, dict):
-            return EvaluationResult(
-                label="fail",
-                score=0.0,
-                explanation="output JSON is not an object",
-            )
-        missing = [key for key in required_keys if key not in parsed]
-        passed = not missing
-        return EvaluationResult(
-            label="pass" if passed else "fail",
-            score=float(passed),
-            explanation=(
-                "all required keys present"
-                if passed
-                else f"missing keys: {', '.join(missing)}"
-            ),
-        )'
-```
-
-```bash
-# Create a new version of a code evaluator
-ax evaluators create-evaluator-version code NAME_OR_ID \
-  --space SPACE \
-  --commit-message "Updated regex pattern" \
-  --code-type managed \
-  --code-name "regex_check" \
-  --managed-evaluator MATCHES_REGEX \
-  --variables '["output"]' \
-  --static-params '[{"name": "pattern", "type": "REGEX", "default_value": "^[A-Z]"}]'
-```
-
-Run `ax evaluators create-evaluator code --help` for the full flag list.
-
 ### Tasks
 
-> `PROJECT_NAME`, `DATASET_NAME`, and `evaluator_id` all accept a name or base64 ID.
-
-```bash
-# List / Get
-ax tasks list --space SPACE
-ax tasks list --project PROJECT_NAME --space SPACE
-ax tasks list --dataset DATASET_NAME --space SPACE
-ax tasks list --task-type TEMPLATE_EVALUATION   # accepted types: see `ax tasks list --help`
-ax tasks get TASK_ID
-
-# Create evaluation task (project — continuous)
-ax tasks create-evaluation \
-  --name "Correctness Monitor" \
-  --task-type TEMPLATE_EVALUATION \
-  --project PROJECT_NAME --space SPACE \
-  --evaluators '[{"evaluator_id": "EVAL_ID", "column_mappings": {"input": "attributes.input.value", "output": "attributes.output.value"}}]' \
-  --is-continuous \
-  --sampling-rate 0.1
-
-# Create evaluation task (project — one-time / backfill)
-ax tasks create-evaluation \
-  --name "Correctness Backfill" \
-  --task-type TEMPLATE_EVALUATION \
-  --project PROJECT_NAME --space SPACE \
-  --evaluators '[{"evaluator_id": "EVAL_ID", "column_mappings": {"input": "attributes.input.value", "output": "attributes.output.value"}}]' \
-  --no-continuous
-
-# Create evaluation task (experiment / dataset)
-# --experiment-ids takes base64 IDs from `ax experiments list --space SPACE -o json`
-ax tasks create-evaluation \
-  --name "Experiment Scoring" \
-  --task-type TEMPLATE_EVALUATION \
-  --dataset DATASET_NAME --space SPACE \
-  --experiment-ids "EXP_ID_1,EXP_ID_2" \
-  --evaluators '[{"evaluator_id": "EVAL_ID", "column_mappings": {"output": "output"}}]' \
-  --no-continuous
-
-# Create run-experiment task (runs an experiment via a task)
-ax tasks create-run-experiment \
-  --name "GPT-4o Baseline Run" \
-  --dataset DATASET_NAME \
-  --run-configuration '{"experiment_type": "LLM_GENERATION", "ai_integration_id": "AI_INTEGRATION_ID", "model_name": "gpt-4o", "messages": [{"role": "USER", "content": "{{input}}"}]}' \
-  --space SPACE
-
-# Update a task (mutable fields only)
-ax tasks update TASK \
-  --name "New Task Name" \
-  --sampling-rate 0.2 \
-  --is-continuous \
-  --query-filter "attributes.openinference.span.kind = 'LLM'" \
-  --evaluators '[{"evaluator_id": "EVAL_ID", "column_mappings": {"output": "output"}}]'
-
-# Delete a task (irreversible)
-ax tasks delete TASK --force
-
-# Trigger a run (project task — use data window)
-ax tasks trigger-run TASK_ID \
-  --data-start-time "2026-03-20T00:00:00" \
-  --data-end-time "2026-03-21T23:59:59" \
-  --wait
-
-# Trigger a run (experiment task — use experiment IDs)
-# --experiment-ids takes the base64 ID from `ax experiments list --space SPACE -o json`
-ax tasks trigger-run TASK_ID \
-  --experiment-ids "EXP_ID_1" \
-  --wait
-
-# Monitor
-ax tasks list-runs TASK_ID
-ax tasks get-run RUN_ID
-ax tasks wait-for-run RUN_ID --timeout 300
-ax tasks cancel-run RUN_ID --force
-```
-
-> **Note:** `ax tasks create` (generic) also works and dispatches by `--task-type`. `create-evaluation` and `create-run-experiment` are dedicated shortcuts with clearer flag validation.
-
-**Time format for trigger-run:** `2026-03-21T09:00:00` — no trailing `Z`.
-
-Run `ax tasks trigger-run --help` for the remaining flags (`--max-spans`, `--override-evaluations`, `--timeout`). For `run_experiment` tasks it also lists the experiment-only flags; `--experiment-name` is required for that task type.
+- `--project`, `--dataset`, and `evaluator_id` accept a name or base64 ID; `--experiment-ids` takes base64 IDs from `ax experiments list --space SPACE -o json`.
+- Match `--task-type` to the evaluators in the task: `TEMPLATE_EVALUATION` for template evaluators, `CODE_EVALUATION` for code evaluators, `DECISION_JUDGE_EVALUATION` for Decision Judge evaluators (project tasks only).
+- Span-shape tasks filter with `--query-filter` and map variables with `column_mappings`. Trace/session tasks can instead declare `--query-filters` (1–5 named filters, mutually exclusive with `--query-filter`) plus `--expression` over their ids (e.g. `"A AND B"`, required once two or more filters are declared); each evaluator entry then maps variables with `query_mappings` instead of `column_mappings`. `ax tasks create-evaluation --help` shows both JSON shapes.
+- `ax tasks create` (generic) dispatches by `--task-type`; `create-evaluation` and `create-run-experiment` are dedicated shortcuts with clearer flag validation. For `run_experiment` tasks, `trigger-run` requires `--experiment-name`.
+- `ax tasks update` changes only mutable fields; `ax tasks delete` is irreversible.
+- **Time format for trigger-run:** `2026-03-21T09:00:00` — no trailing `Z`.
+- Monitor with `ax tasks list-runs TASK_ID`, `ax tasks get-run RUN_ID`, or block with `ax tasks wait-for-run RUN_ID`; stop a pending/running run with `ax tasks cancel-run RUN_ID --force`.
 
 **Run status guide:**
 
