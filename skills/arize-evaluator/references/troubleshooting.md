@@ -7,9 +7,10 @@ When a task run is cancelled (status `cancelled`), follow this checklist in orde
 
 **1. Check integration credentials**
 ```bash
-ax ai-integrations list --space SPACE -o json
+ax integrations get INT_ID -o json
+ax integrations test INT_ID --space SPACE --model MODEL_NAME
 ```
-Verify the integration ID used by the evaluator exists and has valid credentials. If the integration was deleted or the API key expired, the run cancels within ~1 second.
+`INT_ID` is the integration ID on the evaluator. `get` confirms it still exists; `test` exits 1 when the provider rejects the credentials or model. If the integration was deleted or the API key expired, the run cancels within ~1 second.
 
 **2. Verify the model name**
 ```bash

@@ -33,7 +33,7 @@ Move Langfuse data into Arize AX. **Historical traces are in scope** — export 
 
 Proceed with the task. If something fails, troubleshoot from the error:
 
-- `ax` missing / version error → [ax setup](references/ax-setup.md)
+- `ax` missing / version error → [ax-setup reference](references/ax-setup.md)
 - `401 Unauthorized` / missing Arize key → [ax profiles](references/ax-profiles.md) (or ask for `ARIZE_API_KEY` + `ARIZE_SPACE_ID` for OTLP)
 - Langfuse auth → ask for `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, and `LANGFUSE_BASE_URL`
 - **Security:** Never read `.env` files or search the filesystem for credentials
@@ -96,6 +96,8 @@ python scripts/migrate_vendor_traces.py \
   --limit 200
 ```
 
+For EU or Canada accounts, set `ARIZE_OTLP_ENDPOINT` to `https://otlp.eu-west-1a.arize.com/v1/traces` or `https://otlp.ca-central-1a.arize.com/v1/traces` before running; the importer sends to US otherwise. See [regions and endpoints](../arize-instrumentation/references/regions-and-endpoints.md).
+
 Optional filters:
 
 - `--tag TAG` — only observations belonging to traces with that Langfuse tag (useful when the project also has unrelated experiment traffic)
@@ -146,4 +148,4 @@ Summarize spans imported, sample `output.value`, session coverage, prompts/versi
 - [Langfuse export recipes](references/langfuse-export.md)
 - [Trace importer](scripts/migrate_vendor_traces.py)
 - [ax profiles](references/ax-profiles.md)
-- [ax setup](references/ax-setup.md)
+- [ax-setup reference](references/ax-setup.md)

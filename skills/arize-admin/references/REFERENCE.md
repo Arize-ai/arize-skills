@@ -37,7 +37,7 @@ ax spaces add-user "team-alpha" --user-id USER_ID --role MEMBER
 # 9. Create a service key for the team's CI/CD pipeline (scoped via --assignments)
 ax api-keys create-service-key \
   --name "team-alpha-service-key" \
-  --assignments '[{"org_id": "ORG_ID", "spaces": [{"space": "team-alpha"}]}]'
+  --assignments '[{"org_id": "ORG_ID", "role": "READ_ONLY", "spaces": [{"space": "team-alpha", "role": "MEMBER"}]}]'
 ```
 
 ## Workflow 2: Configure SAML/SSO Role Mappings
@@ -124,8 +124,8 @@ One service key per tenant space — scoped permissions, no org-admin required:
 
 ```bash
 # Create a service key per tenant space (ORG_ID from `ax organizations list -o json`)
-ax api-keys create-service-key --name "tenant-acme-key" --assignments '[{"org_id": "ORG_ID", "spaces": [{"space": "tenant-acme"}]}]'
-ax api-keys create-service-key --name "tenant-beta-key" --assignments '[{"org_id": "ORG_ID", "spaces": [{"space": "tenant-beta"}]}]'
+ax api-keys create-service-key --name "tenant-acme-key" --assignments '[{"org_id": "ORG_ID", "role": "READ_ONLY", "spaces": [{"space": "tenant-acme", "role": "MEMBER"}]}]'
+ax api-keys create-service-key --name "tenant-beta-key" --assignments '[{"org_id": "ORG_ID", "role": "READ_ONLY", "spaces": [{"space": "tenant-beta", "role": "MEMBER"}]}]'
 
 # Revoke a key (immediate invalidation)
 ax api-keys list --key-type SERVICE -o json   # find KEY_ID by name
@@ -148,6 +148,6 @@ Service keys can only write traces to their scoped space — they cannot access 
 | Role binding already exists | Idempotent — not an error | Safe to ignore; the existing binding is unchanged |
 | User not found in space add-user | User not yet an org member | Run `ax organizations add-user` first, then `ax spaces add-user` |
 | Role create fails with duplicate name | Name already in use | Use `ax roles list --is-custom` to find the existing role |
-| Service key create fails | `--assignments` malformed or references a nonexistent org/space | Verify org ID with `ax organizations list -o json` and space with `ax spaces list`; `--assignments` is required for `create-service-key` |
+| Service key create fails | `--assignments` malformed or references a nonexistent org/space | Verify org ID with `ax organizations list -o json` and space with `ax spaces get SPACE`; `--assignments` is required for `create-service-key` |
 | Key value not saved | Raw key was not captured at creation | Refresh the key: `ax api-keys refresh KEY_ID` |
 | `No such command 'delete'` on `ax api-keys` | Keys are invalidated with `revoke` | `ax api-keys revoke KEY_ID --force` |

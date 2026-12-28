@@ -4,7 +4,7 @@ description: Creates and manages annotation configs (categorical, continuous, fr
 metadata:
   author: arize
   version: "1.0"
-compatibility: Requires the ax CLI (≥ 0.39.0) and a configured Arize profile.
+compatibility: Requires the ax CLI (≥ 0.46.0) and a configured Arize profile.
 ---
 
 # Arize Annotation Skill
@@ -25,7 +25,7 @@ If an `ax` command fails, troubleshoot based on the error:
 - `command not found` or version error → see [references/ax-setup.md](references/ax-setup.md)
 - `401 Unauthorized` / missing API key → run `ax profiles show` to inspect the current profile. If the profile is missing or the API key is wrong, follow [references/ax-profiles.md](references/ax-profiles.md) to create/update it. If the user doesn't have their key, direct them to https://app.arize.com/admin > API Keys
 - Space unknown → see [Space](references/ax-profiles.md#space)
-- **Security:** Never read `.env` files or search the filesystem for credentials. Exception: the non-secret `ARIZE_SPACE_ID` line (see [Space](references/ax-profiles.md#space)). Use `ax profiles` for Arize credentials and `ax ai-integrations` for LLM provider keys. Never ask the user to paste secrets into chat. For missing credentials, see [references/ax-profiles.md](references/ax-profiles.md).
+- **Security:** Never read `.env` files or search the filesystem for credentials. Exception: the non-secret `ARIZE_SPACE_ID` line (see [Space](references/ax-profiles.md#space)). Use `ax profiles` for Arize credentials and `ax integrations` for LLM provider keys (see **arize-ai-provider-integration**). Never ask the user to paste secrets into chat. For missing credentials, see [references/ax-profiles.md](references/ax-profiles.md).
 
 ---
 
@@ -56,12 +56,12 @@ Always ensure the relevant **annotation config** exists in the space before expe
 
 ## Basic CRUD: Annotation Configs
 
-### List
+### Get / List
+
+With a config name or ID, fetch it directly (`--space` is required with a name); `list` pages through configs for human browsing:
 
 ```bash
-ax annotation-configs list --space SPACE
-ax annotation-configs list --space SPACE -o json
-ax annotation-configs list --space SPACE --limit 20
+ax annotation-configs get NAME_OR_ID --space SPACE -o json
 ax annotation-configs list --space SPACE --name "Correctness"   # substring filter
 ```
 
@@ -108,14 +108,6 @@ ax annotation-configs create freeform \
   --space SPACE
 ```
 
-### Get
-
-```bash
-ax annotation-configs get NAME_OR_ID
-ax annotation-configs get NAME_OR_ID -o json
-ax annotation-configs get NAME_OR_ID --space SPACE   # required when using name instead of ID
-```
-
 ### Update
 
 Each config type has its own update command. Only changed fields are updated.
@@ -158,15 +150,13 @@ ax annotation-configs delete NAME_OR_ID --force   # skip confirmation
 
 Annotation queues route records (spans, dataset examples, experiment runs) to human reviewers. Each queue is linked to one or more annotation configs that define what labels reviewers can apply.
 
-### List / Get
+### Get / List
+
+With a queue name or ID, fetch it directly; `list` pages through queues for human browsing:
 
 ```bash
-ax annotation-queues list --space SPACE
-ax annotation-queues list --space SPACE -o json
-ax annotation-queues list --space SPACE --name "Review"   # substring filter
-
-ax annotation-queues get NAME_OR_ID --space SPACE
 ax annotation-queues get NAME_OR_ID --space SPACE -o json
+ax annotation-queues list --space SPACE --name "Review"   # substring filter
 ```
 
 ### Create
@@ -315,10 +305,10 @@ response = client.spans.update_annotations(
 |---------|----------|
 | `ax: command not found` | See [references/ax-setup.md](references/ax-setup.md) |
 | `401 Unauthorized` | API key may not have access to this space. Verify at https://app.arize.com/admin > API Keys |
-| `Annotation config not found` | `ax annotation-configs list --space SPACE` (or use `ax annotation-configs get NAME_OR_ID --space SPACE`) |
+| `Annotation config not found` | `ax annotation-configs get NAME_OR_ID --space SPACE` (`list` is for human browsing) |
 | `409 Conflict on create` | Name already exists in the space. Use a different name or get the existing config ID. |
-| Queue not found | `ax annotation-queues list --space SPACE`; verify the queue name or ID |
-| Record not appearing in queue | Ensure the annotation config linked to the queue exists; check `ax annotation-configs list --space SPACE` |
+| Queue not found | `ax annotation-queues get NAME_OR_ID --space SPACE` (`list` is for human browsing) |
+| Record not appearing in queue | Ensure the annotation config linked to the queue exists; check it with `ax annotation-configs get NAME_OR_ID --space SPACE` |
 | Span SDK errors or missing spans | Confirm `project_name`, `space_id`, and span IDs; use arize-trace to export spans |
 
 ---

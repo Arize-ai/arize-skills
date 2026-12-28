@@ -32,7 +32,7 @@ Move Braintrust data into Arize AX. **Historical traces are in scope** — expor
 
 Proceed with the task. If something fails, troubleshoot from the error:
 
-- `ax` missing / version error → [ax setup](references/ax-setup.md)
+- `ax` missing / version error → [ax-setup reference](references/ax-setup.md)
 - `401 Unauthorized` / missing Arize key → [ax profiles](references/ax-profiles.md) (or ask for `ARIZE_API_KEY` + `ARIZE_SPACE_ID` for OTLP)
 - Braintrust auth → ask for `BRAINTRUST_API_KEY` (and `BRAINTRUST_API_URL` if not US cloud)
 - **Security:** Never read `.env` files or search the filesystem for credentials
@@ -96,6 +96,8 @@ python scripts/migrate_vendor_traces.py \
   --limit 200
 ```
 
+For EU or Canada accounts, set `ARIZE_OTLP_ENDPOINT` to `https://otlp.eu-west-1a.arize.com/v1/traces` or `https://otlp.ca-central-1a.arize.com/v1/traces` before running; the importer sends to US otherwise. See [regions and endpoints](../arize-instrumentation/references/regions-and-endpoints.md).
+
 Optional: `--dry-run` to preview mapping without ingest.
 
 Verify:
@@ -145,4 +147,4 @@ Summarize spans imported, trace/session counts, sample `output.value`, prompts/v
 - [Braintrust export recipes](references/braintrust-export.md)
 - [Trace importer](scripts/migrate_vendor_traces.py)
 - [ax profiles](references/ax-profiles.md)
-- [ax setup](references/ax-setup.md)
+- [ax-setup reference](references/ax-setup.md)

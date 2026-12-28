@@ -32,7 +32,7 @@ Move LangSmith data into Arize AX. **Historical traces are in scope** — export
 
 Proceed with the task. If something fails, troubleshoot from the error:
 
-- `ax` missing / version error → [ax setup](references/ax-setup.md)
+- `ax` missing / version error → [ax-setup reference](references/ax-setup.md)
 - `401 Unauthorized` / missing Arize key → [ax profiles](references/ax-profiles.md) (or ask the user for `ARIZE_API_KEY` + `ARIZE_SPACE_ID` for OTLP)
 - LangSmith auth → ask for `LANGSMITH_API_KEY` (and workspace id if needed); never invent keys
 - **Security:** Never read `.env` files or search the filesystem for credentials
@@ -99,6 +99,8 @@ python scripts/migrate_vendor_traces.py \
   --limit 200
 ```
 
+For EU or Canada accounts, set `ARIZE_OTLP_ENDPOINT` to `https://otlp.eu-west-1a.arize.com/v1/traces` or `https://otlp.ca-central-1a.arize.com/v1/traces` before running; the importer sends to US otherwise. See [regions and endpoints](../arize-instrumentation/references/regions-and-endpoints.md).
+
 Optional: `--dry-run` to preview mapping without ingest.
 
 Then verify:
@@ -153,4 +155,4 @@ Use `.arize-tmp-migrate/langsmith/` for raw exports and verify dumps. These file
 - [LangSmith export recipes](references/langsmith-export.md)
 - [Trace importer](scripts/migrate_vendor_traces.py)
 - [ax profiles](references/ax-profiles.md)
-- [ax setup](references/ax-setup.md)
+- [ax-setup reference](references/ax-setup.md)

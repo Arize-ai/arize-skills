@@ -4,12 +4,12 @@ description: Downloads, exports, and inspects existing Arize traces and spans to
 metadata:
   author: arize
   version: "1.0"
-compatibility: Requires the ax CLI (≥ 0.39.0) and a configured Arize profile.
+compatibility: Requires the ax CLI (≥ 0.46.0) and a configured Arize profile.
 ---
 
 # Arize Trace Skill
 
-> **`SPACE`** — `--space` flags accept a space **name** (e.g., `my-workspace`) or a base64 space **ID** (e.g., `U3BhY2U6...`). Find yours with `ax spaces list`.
+> **`SPACE`** — a space **name** (e.g., `my-workspace`) or base64 space **ID** (e.g., `U3BhY2U6...`); `ax spans export --help` documents its `--space` as a Space ID. Pass a known space name or ID directly (use the ID for `ax spans export`); `ax spaces list` is for human browsing. Resolution order: [Space](references/ax-profiles.md#space).
 
 ## Concepts
 
@@ -23,7 +23,7 @@ Use `ax spans export` to download individual spans, or `ax traces export` to dow
 
 **Resolving project for export:** `PROJECT` is a project name or base64 ID; a name needs `--space SPACE` ([Space](references/ax-profiles.md#space)). On limit errors or `401 Unauthorized`, use the project's `id` from `ax projects list -l 100 -o json --space SPACE`.
 
-**Space name as ground truth:** If the user tells you their space name, use it directly — do not run `ax spaces list` first to look it up. `ax spaces list` paginates and only returns the first page (~15 spaces); the target space may be on a later page and never appear. Pass the user-provided name straight to `--space` or `ax projects list --space "<name>"`.
+**Space name as ground truth:** Pass a user-provided space name straight to `--space` or `ax projects list --space "<name>"`. `ax spaces list` returns only the first page (~15 spaces), so the target space may never appear there.
 
 **Exploratory export rule:** When exporting spans or traces **without** a specific `--trace-id`, `--span-id`, or `--session-id` (i.e., browsing/exploring a project), always start with `-l 50` to pull a small sample first. Summarize what you find, then pull more data only if the user asks or the task requires it. This avoids slow queries and overwhelming output on large projects.
 
@@ -43,7 +43,7 @@ When the user references times they see in the **Arize UI** (e.g., "I see a trac
 
 ### Export defaults
 
-**Default output directory:** Always use `--output-dir .arize-tmp-traces` on every `ax spans export` call. The CLI automatically creates the directory and adds it to `.gitignore`.
+**Default output directory:** Always use `--output-dir .arize-tmp-traces` on every `ax spans export` call.
 
 ## Prerequisites
 
@@ -53,10 +53,10 @@ If an `ax` command fails, troubleshoot based on the error:
 - `command not found` or version error → see [references/ax-setup.md](references/ax-setup.md)
 - `401 Unauthorized` / missing API key → run `ax profiles show` to inspect the current profile. If the profile is missing or the API key is wrong, follow [references/ax-profiles.md](references/ax-profiles.md) to create/update it. If the user doesn't have their key, direct them to https://app.arize.com/admin > API Keys
 - Space unknown → see [Space](references/ax-profiles.md#space)
-- **Security:** Never read `.env` files or search the filesystem for credentials. Exception: the non-secret `ARIZE_SPACE_ID` line (see [Space](references/ax-profiles.md#space)). Use `ax profiles` for Arize credentials and `ax ai-integrations` for LLM provider keys. Never ask the user to paste secrets into chat. For missing credentials, see [references/ax-profiles.md](references/ax-profiles.md).
+- **Security:** Never read `.env` files or search the filesystem for credentials. Exception: the non-secret `ARIZE_SPACE_ID` line (see [Space](references/ax-profiles.md#space)). Use `ax profiles` for Arize credentials and `ax integrations` for LLM provider keys. Never ask the user to paste secrets into chat. For missing credentials, see [references/ax-profiles.md](references/ax-profiles.md).
 - Project unclear → run `ax projects list -l 100 -o json` (add `--space SPACE` if known), present the names, and ask the user to pick one
 
-**IMPORTANT:** `--space` is required with a project name and with `--all`. If you hit `401 Unauthorized` or limit errors, resolve the project name to a base64 ID first (see "Resolving project for export" in Concepts).
+**IMPORTANT:** `ax traces export` requires `--space` with a project name or `--all`; `ax spans export` requires `--space` with `--all`. If you hit `401 Unauthorized` or limit errors, resolve the project name to a base64 ID first (see "Resolving project for export" in Concepts).
 
 **Deterministic verification rule:** If you already know a specific `trace_id` and can resolve a base64 project ID, prefer `ax spans export PROJECT_ID --trace-id TRACE_ID` for verification. Use `ax traces export` mainly for exploration or when you need the trace lookup phase.
 
@@ -220,13 +220,15 @@ Flags: run `ax spans annotate --help`.
 
 Each record needs `record_id` (the span ID) and `values`: a list of annotation objects, each with `name` and optionally `score`, `label`, or `text`. If any span ID is not found within the lookup window, the entire request is rejected, so export the spans first to confirm IDs and set `--start-time`/`--days` to cover every span in the file.
 
-## Delete Spans: `ax spans delete`
-Irreversible deletion by span ID; missing IDs in the lookback window are silently ignored. Confirms by default (`--force` to skip); pass `--space` with a project name.
+## Delete Spans: `ax spans delete-by-ids` / `delete-by-time-range`
+Both are irreversible, confirm by default (`--force` to skip), and need `--space` with a project name.
 ```bash
-ax spans delete PROJECT --span-id SPAN_ID
-ax spans delete PROJECT --span-id id1,id2 --force
+ax spans delete-by-ids PROJECT --span-id SPAN_ID
+ax spans delete-by-ids PROJECT --span-id id1,id2 --force
 ```
-`--span-id` accepts comma-separated or repeated values. Run `ax spans delete --help` for all flags.
+Run each command's `--help` for flags and for how spans older than the lookback window are handled.
+
+`ax spans delete-by-time-range` deletes **every** span in the project for whole UTC days, not a filtered subset: bounds must be midnight UTC and the range excludes recent days (see `--help`). Use `delete-by-ids` when only specific spans should go.
 
 ## Filter Syntax
 
@@ -270,7 +272,7 @@ See [references/span-columns.md](references/span-columns.md) for the column map:
 |---------|----------|
 | `ax: command not found` | See [references/ax-setup.md](references/ax-setup.md) |
 | `SSL: CERTIFICATE_VERIFY_FAILED` | macOS: `export SSL_CERT_FILE=/etc/ssl/cert.pem`. Linux: `export SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt`. Windows: `$env:SSL_CERT_FILE = (python -c "import certifi; print(certifi.where())")` |
-| `No such command` on a subcommand that should exist | The installed `ax` is outdated. Reinstall: `uv tool install --force --reinstall arize-ax-cli` (requires shell access to install packages) |
+| `No such command` on a subcommand that should exist | The installed `ax` is outdated. Upgrade per [references/ax-setup.md](references/ax-setup.md) (`ax upgrade`). |
 | `No profile found` | No profile is configured. See [references/ax-profiles.md](references/ax-profiles.md) to create one. |
 | `401 Unauthorized` with valid API key | For `ax traces export` with a project name, add `--space SPACE`. For `ax spans export`, try resolving to a base64 project ID: `ax projects list -l 100 -o json` and use the project's `id`. If the key itself is wrong or expired, fix the profile using [references/ax-profiles.md](references/ax-profiles.md). |
 | `No spans found` | Expand `--days` (default 30), verify project ID |

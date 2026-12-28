@@ -9,7 +9,7 @@ compatibility: Requires the ax CLI and a configured Arize profile.
 
 # Arize Prompt Optimization Skill
 
-> **`SPACE`** — `--space` flags accept a space **name** (e.g., `my-workspace`) or a base64 space **ID** (e.g., `U3BhY2U6...`). Confirm a known name with `ax spaces get NAME`; `ax spaces list` is for human browsing.
+> **`SPACE`** — a space **name** or base64 **ID** (`U3BhY2U6...`); every `--space` here accepts either, except **`SPACE_ID`** for `ax spans export --space`, which takes the ID only (from `ax spaces get NAME -o json`). `ax spaces list` is for human browsing.
 
 ## Related skills
 
@@ -63,8 +63,8 @@ If an `ax` command fails, troubleshoot based on the error:
 - `401 Unauthorized` / missing API key → run `ax profiles show` to inspect the current profile. If the profile is missing or the API key is wrong, follow [references/ax-profiles.md](references/ax-profiles.md) to create/update it. If the user doesn't have their key, direct them to https://app.arize.com/admin > API Keys
 - Space unknown → see [Space](references/ax-profiles.md#space)
 - Project unclear → ask the user, or run `ax projects list -o json --limit 100` and present as selectable options
-- LLM provider call fails (missing provider credentials) → run `ax ai-integrations list --space SPACE` to check for platform-managed credentials. If none exist, use the **arize-ai-provider-integration** skill — never ask the user to paste a provider key into chat.
-- **Security:** Never read `.env` files or search the filesystem for credentials. Exception: the non-secret `ARIZE_SPACE_ID` line (see [Space](references/ax-profiles.md#space)). Use `ax profiles` for Arize credentials and `ax ai-integrations` for LLM provider keys. Never ask the user to paste secrets into chat. For missing credentials, see [references/ax-profiles.md](references/ax-profiles.md).
+- Missing LLM provider credentials → check `ax integrations list --type LLM`; if none exist, use [arize-ai-provider-integration](../arize-ai-provider-integration/SKILL.md) or [arize-integrations](../arize-integrations/SKILL.md). Never ask for a provider key in chat.
+- **Security:** Never read `.env` files or search the filesystem for credentials. Exception: the non-secret `ARIZE_SPACE_ID` line (see [Space](references/ax-profiles.md#space)). Use `ax profiles` for Arize credentials and `ax integrations` for LLM provider keys. Never ask the user to paste secrets into chat. For missing credentials, see [references/ax-profiles.md](references/ax-profiles.md).
 
 ### When you must ask the user first
 
@@ -80,23 +80,23 @@ Still prefer `ax` lookups over open-ended questions: confirm a known name with `
 
 ```bash
 # Sample LLM spans (where prompts live)
-ax spans export PROJECT --space SPACE --filter "attributes.openinference.span.kind = 'LLM'" -l 10 --stdout
+ax spans export PROJECT --space SPACE_ID --filter "attributes.openinference.span.kind = 'LLM'" -l 10 --stdout
 
 # Filter by model
-ax spans export PROJECT --space SPACE --filter "attributes.llm.model_name = 'gpt-4o'" -l 10 --stdout
+ax spans export PROJECT --space SPACE_ID --filter "attributes.llm.model_name = 'gpt-4o'" -l 10 --stdout
 
 # Filter by span name (e.g., a specific LLM call)
-ax spans export PROJECT --space SPACE --filter "name = 'ChatCompletion'" -l 10 --stdout
+ax spans export PROJECT --space SPACE_ID --filter "name = 'ChatCompletion'" -l 10 --stdout
 ```
 
 ### Export a trace to inspect prompt structure
 
 ```bash
 # Export all spans in a trace (-l raises the 100-span default for large traces)
-ax spans export PROJECT --space SPACE --trace-id TRACE_ID -l 1000 --stdout > spans.json
+ax spans export PROJECT --space SPACE_ID --trace-id TRACE_ID -l 1000 --stdout > spans.json
 
 # Export a single span
-ax spans export PROJECT --space SPACE --span-id SPAN_ID
+ax spans export PROJECT --space SPACE_ID --span-id SPAN_ID
 ```
 
 ### Extract prompts from exported JSON
@@ -137,22 +137,22 @@ If the span has `attributes.llm.prompt_template.template`, the prompt uses varia
 
 ```bash
 # Find error spans -- these indicate prompt failures
-ax spans export PROJECT --space SPACE \
+ax spans export PROJECT --space SPACE_ID \
   --filter "status_code = 'ERROR' AND attributes.openinference.span.kind = 'LLM'" \
   -l 20 --stdout
 
 # Find spans with low eval scores
-ax spans export PROJECT --space SPACE \
+ax spans export PROJECT --space SPACE_ID \
   --filter "annotation.correctness.label = 'incorrect'" \
   -l 20 --stdout
 
 # Find spans with high latency (may indicate overly complex prompts)
-ax spans export PROJECT --space SPACE \
+ax spans export PROJECT --space SPACE_ID \
   --filter "attributes.openinference.span.kind = 'LLM' AND latency_ms > 10000" \
   -l 20 --stdout
 
 # Export error traces for detailed inspection
-ax spans export PROJECT --space SPACE --trace-id TRACE_ID -l 1000
+ax spans export PROJECT --space SPACE_ID --trace-id TRACE_ID -l 1000
 ```
 
 ### From datasets and experiments
@@ -350,7 +350,7 @@ When optimizing prompts that use template variables:
 
 1. Export spans where the output format is wrong:
    ```bash
-   ax spans export PROJECT --space SPACE \
+   ax spans export PROJECT --space SPACE_ID \
      --filter "attributes.openinference.span.kind = 'LLM' AND annotation.format.label = 'incorrect'" \
      -l 10 --stdout > bad_format.json
    ```
@@ -362,13 +362,13 @@ When optimizing prompts that use template variables:
 
 1. Find traces where the model hallucinated:
    ```bash
-   ax spans export PROJECT --space SPACE \
+   ax spans export PROJECT --space SPACE_ID \
      --filter "annotation.faithfulness.label = 'unfaithful'" \
      -l 20 --stdout
    ```
 2. Export and inspect the retriever + LLM spans together:
    ```bash
-   ax spans export PROJECT --space SPACE --trace-id TRACE_ID -l 1000 --stdout > spans.json
+   ax spans export PROJECT --space SPACE_ID --trace-id TRACE_ID -l 1000 --stdout > spans.json
    jq '[.[] | {kind: .attributes.openinference.span.kind, name, input: .attributes.input.value, output: .attributes.output.value}]' spans.json
    ```
 3. Check if the retrieved context actually contained the answer

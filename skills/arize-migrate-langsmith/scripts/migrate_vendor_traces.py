@@ -16,7 +16,7 @@ Usage:
   export ARIZE_API_KEY ARIZE_SPACE_ID
   export LANGSMITH_API_KEY   # or BRAINTRUST_API_KEY / LANGFUSE_*
   python scripts/migrate_vendor_traces.py --vendor langsmith \\
-    --source-project tracing-ui-compare-vercel \\
+    --source-project my-project \\
     --arize-project migrated-from-langsmith \\
     --limit 200
 """
@@ -798,7 +798,11 @@ def export_langfuse(limit: int, tag: str | None = None) -> list[dict[str, Any]]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--vendor", required=True, choices=["langsmith", "braintrust", "langfuse"])
-    parser.add_argument("--source-project", default="tracing-ui-compare-vercel")
+    parser.add_argument(
+        "--source-project",
+        default=None,
+        help="Source project name (required for langsmith and braintrust)",
+    )
     parser.add_argument("--arize-project", required=True)
     parser.add_argument("--limit", type=int, default=200)
     parser.add_argument(
@@ -809,6 +813,8 @@ def main() -> int:
     )
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
+    if args.vendor in ("langsmith", "braintrust") and not args.source_project:
+        parser.error(f"--source-project is required for --vendor {args.vendor}")
 
     if args.vendor == "langsmith":
         spans = export_langsmith(args.source_project, args.limit)
