@@ -6,9 +6,8 @@ For flags, arguments, and defaults, run `ax prompts --help` and `ax prompts <sub
 
 ## Gotchas
 
-- **`--model`:** the CLI accepts `create` / `create-version` without it, but the Hub then shows no default model. Always pass an explicit `--model`.
+- **`--model` / `--provider`** and **`update` vs `create-version`:** see **Provider and model** (Concepts) and Workflow D in [SKILL.md](../SKILL.md).
 - **Tags:** set tags in the Hub UI after `create`; suggest tag values in prose for the user to add.
-- **`update`** changes prompt metadata (description) only. Message text, model, and provider change through `create-version`.
 - **`set-version-labels`** replaces all existing labels on the version with the `--label` list passed. Use `remove-version-label` to drop a single label.
 - **Name vs ID:** pass `--space` whenever `NAME_OR_ID` is a prompt name.
 

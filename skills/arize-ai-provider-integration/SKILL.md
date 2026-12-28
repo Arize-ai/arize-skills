@@ -1,198 +1,154 @@
 ---
 name: arize-ai-provider-integration
-description: Creates, reads, updates, and deletes Arize AI integrations that store LLM provider credentials used by evaluators and other Arize features. Supports the LLM providers in the `--provider` enum (e.g. OpenAI, Anthropic, Azure OpenAI, AWS Bedrock, Vertex AI, Gemini, NVIDIA NIM, Fireworks AI, Together AI, DeepSeek). Use when the user mentions AI integration, LLM provider credentials, create integration, list integrations, update credentials, delete integration, or connecting an LLM provider to Arize.
+description: Creates, reads, updates, tests, and deletes Arize LLM integrations that store model-provider credentials used by evaluators and other Arize features. Covers every provider under `ax integrations create llm` (OpenAI, Anthropic, Azure OpenAI, AWS Bedrock, Vertex AI, Gemini, custom endpoints, and more). Use when the user mentions AI integration, LLM provider credentials, rotating credentials, or connecting an LLM provider to Arize.
 metadata:
   author: arize
-  version: "1.0"
-compatibility: Requires the ax CLI and a configured Arize profile.
+  version: "1.1"
+compatibility: Requires the ax CLI (≥ 0.46.0) and a configured Arize profile.
 ---
 
-# Arize AI Integration Skill
+# Arize LLM Provider Integration Skill
+
+LLM provider credentials live in `ax integrations` as integrations of type `LLM`. Create and update are split per provider: `ax integrations create llm <provider>` and `ax integrations update llm <provider>`. `get`, `test`, and `delete` are shared across providers. For agent and remote-evaluator integrations, use [arize-integrations](../arize-integrations/SKILL.md).
 
 > **`SPACE`** — `--space` flags accept a space **name** (e.g., `my-workspace`) or a base64 space **ID** (e.g., `U3BhY2U6...`). Resolve a known name with `ax spaces get NAME`; `ax spaces list` is for browsing when the name is unknown.
-> **Note:** `ai-integrations create` does **not** accept `--space` — AI integrations are account-scoped. Use `--space` only with `list`, `get`, `update`, and `delete`.
+> **Scope:** integrations are account-scoped, so `create llm <provider>` takes no `--space`; restrict visibility with `--scopings`. `test` requires `--space`; on `list`, `get`, `update`, and `delete` it is an optional visibility filter.
 
 ## Concepts
 
-- **AI Integration** = stored LLM provider credentials registered in Arize; used by evaluators to call a judge model and by other Arize features that need to invoke an LLM on your behalf
-- **Provider** = the LLM service backing the integration (e.g., `OPEN_AI`, `ANTHROPIC`, `AWS_BEDROCK`)
-- **Integration ID** = a base64-encoded global identifier for an integration (e.g., `TGxtSW50ZWdyYXRpb246MTI6YUJjRA==`); required for evaluator creation and other downstream operations
-- **Scoping** = visibility rules controlling which spaces or users can use an integration
-- **Auth type** = how Arize authenticates with the provider: `DEFAULT` (provider API key), `PROXY_WITH_HEADERS` (proxy via custom headers), `BEARER_TOKEN` (bearer token auth), or `OAUTH2_CLIENT_CREDENTIALS`
+- **LLM integration** = stored provider credentials registered in Arize; used by evaluators to call a judge model and by other Arize features that invoke an LLM
+- **Provider** = the subcommand under `create llm` / `update llm` (e.g. `openai`, `aws-bedrock`); fixed at creation
+- **Integration ID** = base64 global identifier (e.g., `TGxtSW50ZWdyYXRpb246MTI6YUJjRA==`); required for evaluator creation and other downstream operations
+- **Scoping** = visibility rules (`organization_id` / `space_id` pairs) controlling which organizations or spaces can use an integration; empty means account-wide
 
 ## Prerequisites
 
-Proceed directly with the task — run the `ax` command you need. Do NOT check versions, env vars, or profiles upfront.
+Run the `ax` command the task needs directly; skip upfront version, env var, and profile checks.
 
-If an `ax` command fails, troubleshoot based on the error:
+When an `ax` command fails, troubleshoot based on the error:
 - `command not found` or version error → see [references/ax-setup.md](references/ax-setup.md)
 - `401 Unauthorized` / missing API key → run `ax profiles show` to inspect the current profile. If the profile is missing or the API key is wrong, follow [references/ax-profiles.md](references/ax-profiles.md) to create/update it. If the user doesn't have their key, direct them to https://app.arize.com/admin > API Keys
 - Space unknown → see [Space](references/ax-profiles.md#space)
-- LLM provider call fails (missing provider credentials) → run `ax ai-integrations list --space SPACE` to check for platform-managed credentials. If none exist:
-  - **Preferred:** Give the user the exact `ax ai-integrations create` command from Supported Providers below (reference env var names like `$OPENAI_API_KEY`, never raw values). Ask them to export the provider key in **their own terminal** and run the command there — never paste the key into chat. Do not run the create command yourself unless the var is already exported in **this** terminal session.
-  - **Bedrock/Vertex:** use `--provider-metadata` instead of `--api-key` (see Supported Providers below).
-- **Security:** Never read `.env` files or search the filesystem for credentials. Exception: the non-secret `ARIZE_SPACE_ID` line (see [Space](references/ax-profiles.md#space)). Use `ax profiles` for Arize credentials and `ax ai-integrations` for LLM provider keys. Never ask the user to paste secrets into chat. For missing credentials, see [references/ax-profiles.md](references/ax-profiles.md).
+- LLM provider call fails (missing provider credentials) → run `ax integrations list --type LLM` to check for platform-managed credentials. If none exist:
+  - **Preferred:** give the user the exact `ax integrations create llm <provider>` command (reference env var names like `$OPENAI_API_KEY`, never raw values). Ask them to export the provider key in **their own terminal** and run the command there. Run the create command yourself only when the var is already exported in **this** terminal session.
+  - **Bedrock/Vertex AI:** these take role or project credentials instead of `--api-key` (see Provider notes below).
+- **Security:** Read credentials only through `ax profiles` (Arize) and `ax integrations` (LLM providers); leave `.env` files and the filesystem unsearched. Exception: the non-secret `ARIZE_SPACE_ID` line (see [Space](references/ax-profiles.md#space)). Keep secrets out of chat: ask the user to export them in their own terminal. For missing credentials, see [references/ax-profiles.md](references/ax-profiles.md).
 
 ---
 
-## List AI Integrations
+## Find an Integration
 
-List all integrations accessible in a space:
-
-```bash
-ax ai-integrations list --space SPACE
-```
-
-Filter by name (case-insensitive substring match):
+With a known name or ID, fetch it directly:
 
 ```bash
-ax ai-integrations list --space SPACE --name "openai"
+ax integrations get INT_ID -o json
+ax integrations get NAME --type LLM -o json   # names are unique only per type, so a name needs --type
 ```
 
-Paginate large result sets:
+`ax integrations list` is paginated and meant for human browsing; use it only when the name is unknown (`--name TEXT` filters by substring, `--type LLM` drops agent integrations). Azure OpenAI, TypeSafe AI, Perplexity, and Cloudflare integrations appear only with an explicit `--provider` filter (lowercase enum, e.g. `--provider azure_open_ai`). Run `ax integrations list --help` for the enum and pagination flags.
 
-```bash
-# Get first page
-ax ai-integrations list --space SPACE --limit 20 -o json
-
-# Get next page using cursor from previous response
-ax ai-integrations list --space SPACE --limit 20 --cursor CURSOR_TOKEN -o json
-```
-
-Run `ax ai-integrations list --help` for flags. When the integration name or ID is known, use `ax ai-integrations get` (below) instead of paging the list; `list` is for browsing.
-
-**Response fields:**
-
-| Field | Description |
-|-------|-------------|
-| `id` | Base64 integration ID — copy this for downstream commands |
-| `name` | Human-readable name |
-| `provider` | LLM provider enum (see Supported Providers below) |
-| `has_api_key` | `true` if credentials are stored |
-| `model_names` | Allowed model list, or `null` if all models are enabled |
-| `enable_default_models` | Whether default models for this provider are allowed |
-| `function_calling_enabled` | Whether tool/function calling is enabled |
-| `auth_type` | Authentication method: `DEFAULT`, `PROXY_WITH_HEADERS`, `BEARER_TOKEN`, or `OAUTH2_CLIENT_CREDENTIALS` |
+**Response fields (`-o json`):** top level holds `id`, `type`, `name`, `scopings`, `created_at`, `updated_at`, `created_by_user_id`, and `config`. `config` is provider-specific: `config.provider` names the provider, `has_api_key` reports whether a key is stored (the key itself is never returned), and providers with model lists expose `model_names` and `is_default_models_enabled`. Header values are write-only; only `header_names` is returned.
 
 ---
 
-## Get a Specific Integration
+## Create an LLM Integration
+
+1. **Check for an existing one** with `ax integrations get NAME --type LLM`; a not-found error means it is safe to create.
+2. **Create** with the provider's subcommand. Run `ax integrations create llm --help` for the provider list and `ax integrations create llm <provider> --help` for that provider's flags.
+
+   ```bash
+   ax integrations create llm openai \
+     --name "My OpenAI Integration" \
+     --api-key $OPENAI_API_KEY \
+     -o json
+   ```
+
+3. **Capture the integration ID** from the output; evaluator creation and other downstream commands need it. If it was missed, run `ax integrations get NAME --type LLM -o json`.
+4. **Test** the stored credentials (see Test an Integration below).
+
+`--scopings`, `--headers`, and `--auth` accept inline JSON or a path to a JSON file. Use a file for anything containing a secret so it stays out of shell history.
+
+### Provider notes
+
+Credential facts and gotchas that `--help` does not state. The key env var column is the conventional name to reference in commands.
+
+| Provider subcommand | Credentials and gotchas | Key env var |
+|---------------------|-------------------------|-------------|
+| `openai`, `anthropic`, `gemini` | API key only. `anthropic` also accepts `--base-url`; omit it for the public Anthropic API. | `$OPENAI_API_KEY`, `$ANTHROPIC_API_KEY`, `$GEMINI_API_KEY` |
+| `azure-openai` | `--base-url` (the Azure resource endpoint) is required; `--api-key` is optional. Models are the user's own deployments: pass each deployment name with `--model-name` (repeat for several). `--enable-default-models` only matches deployments named after the default models. The server resolves the host on create and rejects a non-existent one (`DNS resolution failed`), so use the real resource URL. | `$AZURE_OPENAI_API_KEY` |
+| `aws-bedrock` | No API key: credentials go in `--auth` JSON (see Auth JSON below). Needs a model source (`--model-name` or `--enable-default-models`). | — |
+| `vertex-ai` | No API key; authenticates with GCP project settings (run `ax integrations create llm vertex-ai --help` for the required flags). | — |
+| `custom` | Any OpenAI-compatible endpoint. `--base-url` is required; the server validates it and requires a public address. Authenticate with either `--api-key` or `--auth` JSON, not both; both are optional when the endpoint needs no key. Needs a model source. | `$CUSTOM_LLM_API_KEY` |
+| `nvidia-nim` | `--base-url` and `--api-key` are optional: omit `--base-url` for NVIDIA's hosted endpoint, or set it to a self-hosted NIM endpoint. Needs a model source. | `$NVIDIA_API_KEY` |
+| `litellm` | `--base-url` and `--api-key` are both required: LiteLLM is self-hosted, so there is no default endpoint, and the virtual key scopes which models Arize can resolve. Arize resolves models from the proxy, so `--model-name` is optional. | `$LITELLM_API_KEY` |
+| `fireworks`, `together-ai` | Single hosted service; the API key is the only credential. Arize resolves the models the key can reach, so `--model-name` is needed only for Fireworks fine-tunes or dedicated deployments that cannot be listed automatically. | `$FIREWORKS_API_KEY`, `$TOGETHER_API_KEY` |
+| `deepseek` | API key only; `--model-name` is optional. DeepSeek stores and processes data in the People's Republic of China; tell the user before creating the integration. | `$DEEPSEEK_API_KEY` |
+| `typesafe-ai`, `perplexity`, `cloudflare` | Used by Decision Judge evaluators. API key only, except `cloudflare`, which also needs an account ID. Hidden from `list` without an explicit `--provider` filter. | — |
+
+### Auth JSON (`aws-bedrock`, `custom`)
+
+`--auth` takes one JSON object discriminated by `auth_type`. On update it replaces the stored auth wholesale: fields from the previous auth mode are cleared, so resend every field to keep.
+
+| Provider | `auth_type` | Fields |
+|----------|-------------|--------|
+| `aws-bedrock` | `DEFAULT` | `role_arn` (IAM role Arize assumes), optional `external_id` (when the role's trust policy requires one), optional `base_url` |
+| `aws-bedrock` | `BEARER_TOKEN` | `api_key` (Bedrock bearer token), optional `base_url` |
+| `aws-bedrock` | `PROXY_WITH_HEADERS` | `base_url` (proxy URL, HTTPS), optional `headers` (name-to-value map) |
+| `custom` | `DEFAULT` | optional `api_key` |
+| `custom` | `OAUTH2_CLIENT_CREDENTIALS` | `token_url` (HTTPS, public address), `client_id` (no colons), `client_secret` |
 
 ```bash
-ax ai-integrations get NAME_OR_ID
-ax ai-integrations get NAME_OR_ID -o json
-ax ai-integrations get NAME_OR_ID --space SPACE   # required when using name instead of ID
-```
-
-Use this to inspect an integration's full configuration or to confirm its ID after creation.
-
----
-
-## Create an AI Integration
-
-Before creating, always list integrations first — the user may already have a suitable one:
-
-```bash
-ax ai-integrations list --space SPACE
-```
-
-If no suitable integration exists, create one. The required flags depend on the provider.
-
-Every create command follows this shape; the provider-specific flags come from the table below:
-
-```bash
-ax ai-integrations create \
-  --name "My OpenAI Integration" \
-  --provider OPEN_AI \
-  --api-key $OPENAI_API_KEY \
-  --enable-default-models
-```
-
-Every integration except LiteLLM, Fireworks AI, Together AI and DeepSeek needs a model source: pass `--enable-default-models` (Arize's default model list for the provider) and/or one or more `--model-name` flags. Without either, the server rejects the create with `400: An integration must have at least one model available`.
-
-For a provider's full example and notes (Bedrock/Vertex metadata, base URLs, flags to avoid), open only that provider's file from the **Details** column below.
-
-### Supported Providers
-
-The table covers providers with provider-specific flags or notes. Run `ax ai-integrations create --help` for the full `--provider` enum.
-
-| Provider | Required extra flags ("model source" = `--enable-default-models` or `--model-name`) | Key env var | Details |
-|----------|---------------------|-------------|---------|
-| `OPEN_AI` | `--api-key <key>`, model source | `$OPENAI_API_KEY` | [provider-openai.md](references/provider-openai.md) |
-| `ANTHROPIC` | `--api-key <key>`, model source | `$ANTHROPIC_API_KEY` | [provider-anthropic.md](references/provider-anthropic.md) |
-| `AZURE_OPEN_AI` | `--api-key <key>`, `--base-url <azure-endpoint>`, `--model-name <deployment>` | `$AZURE_OPENAI_API_KEY` | [provider-azure-openai.md](references/provider-azure-openai.md) |
-| `AWS_BEDROCK` | `--provider-metadata '{"role_arn": "<arn>"}'` (no API key), model source | — | [provider-aws-bedrock.md](references/provider-aws-bedrock.md) |
-| `VERTEX_AI` | `--provider-metadata '{"project_id": "<gcp-project>", "location": "<region>", "project_access_label": "<label>"}'` (no API key), model source | — | [provider-vertex-ai.md](references/provider-vertex-ai.md) |
-| `GEMINI` | `--api-key <key>`, model source | `$GEMINI_API_KEY` | [provider-gemini.md](references/provider-gemini.md) |
-| `NVIDIA_NIM` | model source; `--api-key` and `--base-url` optional (default: NVIDIA hosted) | `$NVIDIA_API_KEY` | [provider-nvidia-nim.md](references/provider-nvidia-nim.md) |
-| `CUSTOM` | `--base-url <endpoint>`, model source | `$CUSTOM_LLM_API_KEY` | [provider-custom.md](references/provider-custom.md) |
-| `LITELLM` | `--base-url <endpoint>`, `--api-key <key>` | `$LITELLM_API_KEY` | [provider-litellm.md](references/provider-litellm.md) |
-| `FIREWORKS` | `--api-key <key>` only — no `--base-url` or `--headers` | `$FIREWORKS_API_KEY` | [provider-fireworks.md](references/provider-fireworks.md) |
-| `TOGETHER_AI` | `--api-key <key>` only — no `--base-url` or `--headers` | `$TOGETHER_API_KEY` | [provider-together-ai.md](references/provider-together-ai.md) |
-| `DEEP_SEEK` | `--api-key <key>` only — no `--base-url` or `--headers` | `$DEEPSEEK_API_KEY` | [provider-deepseek.md](references/provider-deepseek.md) |
-
-Run `ax ai-integrations create --help` for optional flags. Pair `--headers` with `--auth-type PROXY_WITH_HEADERS` when the provider sits behind a proxy.
-
-### After creation
-
-Capture the returned integration ID (e.g., `TGxtSW50ZWdyYXRpb246MTI6YUJjRA==`) — it is needed for evaluator creation and other downstream commands. If you missed it, retrieve it:
-
-```bash
-ax ai-integrations get NAME_OR_ID --space SPACE -o json
+ax integrations create llm aws-bedrock \
+  --name "My Bedrock Integration" \
+  --auth '{"auth_type": "DEFAULT", "role_arn": "arn:aws:iam::123456789012:role/ArizeBedrockRole"}' \
+  --enable-default-models \
+  -o json
 ```
 
 ---
 
-## Update an AI Integration
-
-`update` is a partial update — only the flags you provide are changed. Omitted fields stay as-is.
+## Test an Integration
 
 ```bash
-# Rename
-ax ai-integrations update NAME_OR_ID --name "New Name"
-
-# Rotate the API key
-ax ai-integrations update NAME_OR_ID --api-key $OPENAI_API_KEY
-
-# Change the model list (replaces all existing model names)
-ax ai-integrations update NAME_OR_ID --model-name gpt-4o --model-name gpt-4o-mini
-
-# Update base URL (for Azure, custom, or NIM)
-ax ai-integrations update NAME_OR_ID --base-url "https://new-endpoint.example.com/v1"
-
-# Restrict visibility to specific spaces (full replace — lists all spaces that should have access)
-ax ai-integrations update NAME_OR_ID \
-  --scopings '[{"space_id": "SPACE_GLOBAL_ID"}]'
+ax integrations test INT_ID --space SPACE --model MODEL
 ```
 
-Add `--space SPACE` when using a name instead of ID. Any flag accepted by `create` can be passed to `update`.
-
-**`--scopings` flag:** Controls which spaces can use this integration. Accepts a JSON array of scoping rules. Replaces all existing scopings on update. Use `ax spaces list -o json` to find space global IDs.
+`test` makes a real call to the provider with the stored credentials and exits 1 when it fails, so branch on the exit code in scripts. Pick `MODEL` from the integration's `model_names` or a model the provider key can reach. API keys are write-only, so `test` is the way to confirm a stored or rotated key works.
 
 ---
 
-## Delete an AI Integration
+## Update an Integration
 
-**Warning:** Deletion is permanent. Evaluators that reference this integration will no longer be able to run.
+Use the update subcommand for the integration's existing provider: `ax integrations update llm <provider> NAME_OR_ID [flags]`. Run `ax integrations update llm <provider> --help` for the flags each provider accepts.
+
+`update` is a partial update: only the flags passed change. Two exceptions replace the whole stored value:
+- `--scopings` replaces all existing scopings. Fetch the current list with `get -o json`, merge, and pass the full array. Find space IDs with `ax spaces get NAME -o json`.
+- `--auth` and `--headers` replace the stored auth/headers wholesale (pass `--headers null` to clear headers).
 
 ```bash
-ax ai-integrations delete NAME_OR_ID --force
-ax ai-integrations delete NAME_OR_ID --space SPACE --force   # required when using name instead of ID
+# Rotate the API key, then confirm it works
+ax integrations update llm openai INT_ID --api-key $OPENAI_API_KEY
+# then re-run the test from "Test an Integration"
+
+# Restrict visibility to one space
+ax integrations update llm openai INT_ID --scopings '[{"space_id": "SPACE_GLOBAL_ID"}]'
 ```
 
-Omit `--force` to get a confirmation prompt instead of deleting immediately.
+
+The provider is fixed at creation. To move an integration to a different provider, delete it and create a new one with the new provider's subcommand.
 
 ---
 
-## `ax integrations` (LLM and agent integrations)
+## Delete an Integration
 
-`ax integrations` manages LLM and agent integrations in one group (`list`, `get`, `delete`, `create llm|agent`, `update llm|agent`). Run `ax integrations <sub> --help` for flags.
+Deletion is permanent. Evaluators that reference the integration stop running. Confirm the specific integration with the user first.
 
-- **Choosing a create command:** use `ax ai-integrations create` (the examples above) for `AZURE_OPEN_AI` or when `--auth-type` is needed; `ax integrations create llm` accepts neither. Use `ax integrations create llm` when scopings must be set at create time (`--scopings`).
-- **`create llm` provider flags differ** from `ax ai-integrations create`: Bedrock and Vertex AI take dedicated flags instead of `--provider-metadata`. Run `ax integrations create llm --help` for the per-provider list.
-- **Agent endpoints:** use `ax integrations create agent` to register an agent endpoint; run its `--help` for flags.
-- **Provider is immutable** in `ax integrations update llm`; delete and recreate to change it.
-- **`--type`:** `list` returns every type merged; filter with `--type LLM`, `--type AGENT`, or `--type EVALUATOR`. `get` and `delete` by name need `--type` because names are unique only per type; IDs work without it.
+```bash
+ax integrations delete INT_ID --force
+ax integrations delete NAME --type LLM --force   # a name needs --type
+```
+
+Without `--force`, `delete` prompts for confirmation; add `--force` in non-interactive runs.
 
 ---
 
@@ -201,21 +157,24 @@ Omit `--force` to get a confirmation prompt instead of deleting immediately.
 | Problem | Solution |
 |---------|----------|
 | `ax: command not found` | See [references/ax-setup.md](references/ax-setup.md) |
-| `401 Unauthorized` | API key may not have access to this space. Verify key and space ID at https://app.arize.com/admin > API Keys |
+| `No such command 'ai-integrations'` | The group is `ax integrations`; create and update are `ax integrations create llm <provider>` / `update llm <provider>` |
+| `No such command '<provider>'` under `create llm` | The installed ax CLI predates that provider; upgrade it (see [references/ax-setup.md](references/ax-setup.md)) and rerun `ax integrations create llm --help` |
+| `401 Unauthorized` | The Arize API key may lack access to this space. Verify key and space at https://app.arize.com/admin > API Keys |
 | `No profile found` | Run `ax profiles show --expand`; set `ARIZE_API_KEY` env var or write `~/.arize/config.toml` |
-| `Integration not found` | Check the name or ID with `ax ai-integrations get NAME_OR_ID --space SPACE`; use `ax ai-integrations list --space SPACE --name TEXT` only to browse for the right name |
-| `has_api_key: false` after create | Credentials were not saved — re-run `update` with the correct `--api-key` or `--provider-metadata` |
-| Evaluator runs fail with LLM errors | Check integration credentials with `ax ai-integrations get INT_ID`; rotate the API key if needed |
-| `Invalid value for '--provider'` with `FIREWORKS`, `TOGETHER_AI` or `DEEP_SEEK` | The installed ax CLI predates these providers — upgrade the ax CLI (see [references/ax-setup.md](references/ax-setup.md)) |
-| `An integration must have at least one model available` | Add `--enable-default-models` or at least one `--model-name` (required for every provider except LiteLLM, Fireworks AI, Together AI and DeepSeek) |
-| Integration has the wrong `provider` | `ax ai-integrations update NAME_OR_ID --provider NEW_PROVIDER` changes it, but other fields are kept as-is — pass the new provider's required flags (API key, base URL, model source) in the same call. When the two providers need very different settings, deleting and recreating is cleaner |
+| `Integration not found` by name | Add `--type LLM` (names are unique only per type), or pass the ID. Browse with `ax integrations list --type LLM --name TEXT` only when the name is unknown |
+| Integration missing from `list` | Azure OpenAI, TypeSafe AI, Perplexity, and Cloudflare integrations need an explicit `--provider` filter |
+| `An integration must have at least one model available` | Pass `--enable-default-models` or at least one `--model-name` (applies to providers whose `--help` asks for a model source: `azure-openai`, `aws-bedrock`, `custom`, `nvidia-nim`) |
+| `config.has_api_key: false` after create | Credentials were not saved; rerun `update llm <provider>` with `--api-key` (or `--auth` for Bedrock/custom) |
+| Evaluator runs fail with LLM errors | Run `ax integrations test INT_ID --space SPACE --model MODEL`; on failure, rotate the key with `update llm <provider>` and test again |
+| Integration has the wrong provider | Delete it and recreate with the correct `create llm <provider>` subcommand |
 
 ---
 
 ## Related Skills
 
-- **arize-evaluator**: Create LLM-as-judge evaluators that use an AI integration → use `arize-evaluator`
-- **arize-experiment**: Run experiments that use evaluators backed by an AI integration → use `arize-experiment`
+- [arize-integrations](../arize-integrations/SKILL.md): the whole `ax integrations` group, including agent and remote-evaluator integrations
+- [arize-evaluator](../arize-evaluator/SKILL.md): create LLM-as-judge evaluators that use an LLM integration
+- [arize-experiment](../arize-experiment/SKILL.md): run experiments that use evaluators backed by an LLM integration
 
 ---
 

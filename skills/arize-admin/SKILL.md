@@ -4,7 +4,7 @@ description: "Manages Arize users, organizations, spaces, projects, roles, role 
 metadata:
   author: arize
   version: "1.0"
-compatibility: Requires the ax CLI (≥ 0.39.0) and a configured Arize profile with org-admin privileges.
+compatibility: Requires the ax CLI (≥ 0.46.0) and a configured Arize profile with org-admin privileges.
 ---
 
 # Arize Admin Skill
@@ -70,7 +70,7 @@ If the user says "delete" an API key, use `ax api-keys revoke` to invalidate it.
 - **Organization** — a named grouping within an account (e.g. one per business unit). Spaces live inside organizations. Users are added to the account first, then to orgs, then to spaces.
 - **Space** — a workspace that isolates traces, datasets, and projects. A user must be an org member before they can be added to a space within that org.
 - **Role** — a named set of permissions. Predefined roles are system-managed. Custom roles are created by admins. The roles for org/space membership (`ADMIN`, `MEMBER`, `READ_ONLY`, `ANNOTATOR`) are separate from custom RBAC roles used with `ax role-bindings`.
-- **Role binding** — fine-grained assignment of a custom role to a user on a specific resource (a space or a project).
+- **Role binding** — fine-grained assignment of a custom role to a user on a specific resource (space, project, prompt, or dataset).
 - **Resource restriction** — marks a project so that only users with an explicit role binding on that project can access it. Roles bound at any higher hierarchy level (space, org, account) are excluded.
 - **API key** — either a *user* key (authenticates as the creator, full user permissions) or a *service* key (scoped to a specific space, for automated pipelines).
 
@@ -92,13 +92,12 @@ If an `ax` command fails:
 
 A user must exist in the account before they can be added to an org or space. **Account-level roles:** `ADMIN`, `MEMBER`, `ANNOTATOR`
 
+Look up a known user directly with `ax users get USER_ID_OR_EMAIL -o json`; `ax users list` is for human browsing.
+
 ```bash
-ax users list                                  # all users
 ax users list --email "jane"                   # substring filter
 ax users list --status ACTIVE                  # ACTIVE or INVITED
-ax users list -l 100 -o json                   # paginate, get global IDs
-
-ax users get USER_ID_OR_EMAIL                   # direct lookup; list is for browsing
+ax users list -l 100 -o json                   # paginate
 
 ax users create \
   --full-name "Jane Doe" \
@@ -175,7 +174,7 @@ Custom RBAC roles used with `ax role-bindings`. Separate from the simpler `ADMIN
 
 ```bash
 ax roles list                          # all roles
-ax roles list --is-custom -o json      # custom only — get stable IDs for SAML mappings
+ax roles list --is-custom -o json      # custom only (SAML use: references/REFERENCE.md)
 ax roles list --is-predefined
 
 ax roles get "Data Scientist"          # inspect permissions
@@ -197,7 +196,7 @@ ax roles delete "Data Scientist" --force   # ⚠ confirm first — predefined ro
 
 ## Role Bindings
 
-Fine-grained assignment of a custom role to a user on a specific resource (space or project).
+Fine-grained assignment of a custom role to a user on a specific resource.
 
 ```bash
 # Assign at space level
@@ -229,11 +228,11 @@ Idempotent — if a binding already exists for the user on that resource, exits 
 
 ## Resource Restrictions
 
-Restricts a **project, dashboard, or prompt** so only users with an explicit role binding on that resource can access it. Space/org-level roles are excluded.
+Restricts a **project, dashboard, prompt, or dataset** so only users with an explicit role binding on that resource can access it. Space/org-level roles are excluded.
 
 ```bash
 ax resource-restrictions list                                          # all restrictions, paginated
-ax resource-restrictions list --resource-type DASHBOARD                # filter to one resource type (PROJECT, DASHBOARD, or PROMPT)
+ax resource-restrictions list --resource-type DASHBOARD                # filter to one type (PROJECT, DASHBOARD, PROMPT, DATASET)
 ax resource-restrictions list --limit 50 --cursor PAGINATION_CURSOR    # fetch next page
 
 ax resource-restrictions restrict --resource-id RESOURCE_GLOBAL_ID     # idempotent
@@ -260,7 +259,7 @@ ax api-keys create --name "CI pipeline" --expires-at "2027-01-01T00:00:00"
 # (recommended for CI/CD pipelines; get ORG_ID from `ax organizations list -o json`)
 ax api-keys create-service-key \
   --name "team-alpha-traces" \
-  --assignments '[{"org_id": "ORG_ID", "spaces": [{"space": "team-alpha"}]}]' \
+  --assignments '[{"org_id": "ORG_ID", "role": "READ_ONLY", "spaces": [{"space": "team-alpha", "role": "MEMBER"}]}]' \
   --expires-at "2027-01-01T00:00:00"
 
 ax api-keys revoke KEY_ID --force   # ⚠ confirm first — invalidates the key immediately
